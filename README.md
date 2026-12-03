@@ -42,4 +42,6 @@ python tools/check_lua51.py Questwise
 
 ## License
 
-GPLv3, see [LICENSE.md](LICENSE.md). The quest data is derived from QuestieDB, which is also GPLv3.
+QuestWise is GPLv3, see [LICENSE.md](LICENSE.md).
+
+The quest data is derived from [QuestieDB](https://github.com/Questie/QuestieDB) and [Questie](https://github.com/Questie/Questie). Neither project has a single clean license: the Questie team allows forking and copying under the GPLv3 terms, but notes it cannot speak for every historic contributor. See [QuestieDB's LICENSE.md](https://github.com/Questie/QuestieDB/blob/master/LICENSE.md) and [Questie's LICENSE.md](https://github.com/Questie/Questie/blob/master/LICENSE.md). QuestWise is not made by or affiliated with the Questie team, and does not use the Questie name or logo as its own.

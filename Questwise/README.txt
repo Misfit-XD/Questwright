@@ -87,11 +87,13 @@ WAYPOINTS
   Uses TomTom when it is installed, otherwise the game's own map pin.
 
 NOTES
-  Quest data comes from QuestieDB. A quest the data does not know is not
+  Quest data comes from QuestieDB and Questie. A quest the data does not know is not
   shown. A zone or dungeon lists its own quests and the quests leading up
   to them; follow-ups that happen elsewhere are listed where they happen.
   Distances need the game's map position (not inside instances).
 
 LICENSE
-  GPLv3 (see LICENSE.md). The quest data is derived from QuestieDB, which
-  is GPLv3.
+  GPLv3 (see LICENSE.md). The quest data is derived from QuestieDB and
+  Questie (github.com/Questie). The Questie team allows copying their work
+  under the GPLv3 terms; see their LICENSE.md files. QuestWise is not made
+  by or affiliated with the Questie team.
