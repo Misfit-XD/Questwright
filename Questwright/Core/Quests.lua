@@ -346,6 +346,14 @@ function Q.Difficulty(questLevel, level)
   return "trivial"
 end
 
+--- True for a quest 5 or more levels above the character (red). Such a
+--- quest can often be picked up, but it is never offered as something to do
+--- now: not in Pick up nearby, the Next line or the quest giver pins.
+function Q.TooHigh(id, level)
+  local quest = data.quests[id]
+  return Q.Difficulty(quest and quest.l, level) == "impossible"
+end
+
 function Q.DifficultyColor(id, level)
   local quest = data.quests[id]
   return Q.DIFFICULTY_COLORS[Q.Difficulty(quest and quest.l, level)]
@@ -1305,6 +1313,7 @@ end
 --- Quests to pick up now, near the player first. Grouped by where they are
 --- picked up: { { source, spot, distance, zone, quests = {ids} }, ... }.
 --- options: limit (groups, default 12), hideGrey (default true), zone.
+--- Red quests (Q.TooHigh) are never offered.
 function Q.Recommend(options)
   options = options or {}
   local limit = options.limit or 12
@@ -1316,7 +1325,7 @@ function Q.Recommend(options)
   for id in pairs(data.quests) do
     if Q.IsVisible(id) and Q.Status(id) == "available" and not data.quests[id].rep and not data.quests[id].ev then
       local difficulty = Q.Difficulty(data.quests[id].l, level)
-      if not (hideGrey and difficulty == "trivial") then
+      if difficulty ~= "impossible" and not (hideGrey and difficulty == "trivial") then -- see Q.TooHigh
         local source, spot = Q.Place(id, "available", zone)
         if source and spot then
           local key = source.t .. source.id .. ":" .. spot.zone
@@ -1439,7 +1448,7 @@ function Q.NextStep(ids, zone)
       done = done + 1
     elseif status == "active" then
       active = active + 1
-    elseif status == "ready" or status == "available" then
+    elseif status == "ready" or (status == "available" and not Q.TooHigh(id)) then
       local _, spot = Q.Place(id, status, zone)
       local where = spot and Q.ZoneName(spot.zone) or "unknown place"
       local bucket = status == "ready" and turnIns or pickups

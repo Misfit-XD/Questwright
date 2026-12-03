@@ -475,6 +475,25 @@ do
     end
   end
 
+  -- Red quests (5 or more levels above the player) are not offered either,
+  -- even with grey ones shown: at level 11 in Ironforge the level-60 war
+  -- effort turn-ins next to the player must not fill the list.
+  local ironforge = data.zones[1537]
+  if ironforge and ironforge.map then
+    reset(11, { position = { ironforge.map, 0.545, 0.779 }, raceBit = 4 })
+    local offeredRed, offeredWarEffort = false, false
+    for _, group in ipairs((Q.Recommend({ limit = 100000, hideGrey = false }))) do
+      for _, id in ipairs(group.quests) do
+        if Q.Difficulty(data.quests[id].l) == "impossible" then offeredRed = true end
+        if id == 8517 then offeredWarEffort = true end
+      end
+    end
+    check(not offeredRed, "Pick up nearby never offers red quests")
+    check(not offeredWarEffort, "level-60 war effort quests are not offered at level 11")
+    check(Q.TooHigh(8517), "a level-60 quest is too high at level 11")
+    check(not tostring(Q.NextStep({ 8517 }, 1537)):find("pickup", 1, true), "the Next line does not count red pickups")
+  end
+
   reset(12, { position = { elwynnMap, 0.42, 0.66 } })
   player.log[hogger] = true
   update()

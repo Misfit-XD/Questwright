@@ -134,7 +134,7 @@ function Pins.Collect(map)
     for id, quest in pairs(data.quests) do
       if Q.IsVisible(id) and id ~= focus and not quest.rep and not quest.ev and Q.Status(id) == "available" then
         local difficulty = Q.Difficulty(quest.l, level)
-        if not (settings.hideGrey and difficulty == "trivial") then
+        if difficulty ~= "impossible" and not (settings.hideGrey and difficulty == "trivial") then -- see Q.TooHigh
           candidates[#candidates + 1] = { id = id, gap = math.abs((quest.l or level) - level), low = difficulty == "trivial" }
         end
       end
