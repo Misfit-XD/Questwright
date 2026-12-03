@@ -1,0 +1,19 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <!-- World map pin used by UI/Pins.lua. The mixin is created there. -->
+  <Frame name="QuestwiseMapPinTemplate" mixin="QuestwiseMapPinMixin" enableMouse="true" virtual="true">
+    <Size x="16" y="16"/>
+    <Layers>
+      <Layer level="BACKGROUND">
+        <Texture parentKey="Border" setAllPoints="true">
+          <Color r="0" g="0" b="0" a="0.85"/>
+        </Texture>
+      </Layer>
+      <Layer level="ARTWORK">
+        <Texture parentKey="Icon" setAllPoints="true"/>
+      </Layer>
+    </Layers>
+    <!-- No Scripts: the map canvas calls OnLoad, OnMouseEnter, OnMouseLeave
+         and OnMouseUp on the mixin itself, and asserts that pins set no
+         OnEnter or OnLeave script of their own. -->
+  </Frame>
+</Ui>

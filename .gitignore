@@ -1,0 +1,13 @@
+# Older addon this one was forked from; not part of this repository.
+Questlines/
+tests/run.lua
+tools/build_data.py
+
+# Local project context database.
+.context/
+
+# Release zips.
+*.zip
+
+node_modules/
+__pycache__/

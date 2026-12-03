@@ -1,0 +1,24 @@
+## Interface: 16001
+## Title: QuestWise
+## Notes: Every quest and questline for your character: what to do next, where to go, why a quest is locked, and what it gives.
+## Author: Misfit
+## Version: 1.0.0
+## SavedVariables: QuestwiseDB
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+## AddonCompartmentFunc: Questwise_OnAddonCompartmentClick
+## Category: Quests
+## X-License: GPL-3.0
+
+Core\Util.lua
+Data.lua
+Core\State.lua
+Core\Quests.lua
+UI\Widgets.lua
+UI\Detail.lua
+UI\Tree.lua
+UI\Settings.lua
+UI\Window.lua
+UI\Tooltips.lua
+UI\Pins.lua
+UI\Pins.xml
+UI\Minimap.lua
