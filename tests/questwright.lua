@@ -1,6 +1,6 @@
--- Tests for the Questwise addon, run outside the game:
+-- Tests for the Questwright addon, run outside the game:
 --
---   node tools/run_lua.js tests/questwise.lua        (from the project root)
+--   node tools/run_lua.js tests/questwright.lua        (from the project root)
 --
 -- The quest logic runs against a fake character (State.api replaced). The
 -- window is then built against a small fake of the game's frame API, which
@@ -19,11 +19,11 @@ local function equal(actual, expected, label)
   check(actual == expected, ("%s (expected %s, got %s)"):format(label, tostring(expected), tostring(actual)))
 end
 
-local ROOT = "Questwise/"
+local ROOT = "Questwright/"
 local ns = {}
 local function load(path)
   local chunk = assert(loadfile(ROOT .. path))
-  chunk("Questwise", ns)
+  chunk("Questwright", ns)
 end
 
 load("Core/Util.lua")
@@ -879,7 +879,7 @@ local ok, err = pcall(function()
     return table.concat(Window.Doc():Lines(), "\n")
   end
 
-  SlashCmdList["QUESTWISE"]("")
+  SlashCmdList["QUESTWRIGHT"]("")
   check(Window.Frame():IsShown(), "the window opens")
   equal(Window.state.view, "home", "it opens on the home view")
   local list = Window.List()
@@ -957,15 +957,15 @@ local ok, err = pcall(function()
   check(Window.state.view ~= "tree" or Window.state.chain ~= biggest, "Back leaves the tree")
 
   -- Search.
-  SlashCmdList["QUESTWISE"]("huge gnoll claw")
+  SlashCmdList["QUESTWRIGHT"]("huge gnoll claw")
   equal(Window.state.view, "search", "slash command with text searches")
   check(find(list, "quest", "WANTED: \"Hogger\""), "search by objective item finds Hogger")
-  SlashCmdList["QUESTWISE"]("log")
-  equal(Window.state.view, "log", "/qw log opens the log")
+  SlashCmdList["QUESTWRIGHT"]("log")
+  equal(Window.state.view, "log", "/qwr log opens the log")
 
   -- Settings.
-  SlashCmdList["QUESTWISE"]("settings")
-  equal(Window.state.view, "settings", "/qw settings opens the settings")
+  SlashCmdList["QUESTWRIGHT"]("settings")
+  equal(Window.state.view, "settings", "/qwr settings opens the settings")
   local settingsPage = Window.SettingsView()
   check(settingsPage:IsShown(), "the settings page shows")
   check(not list.frame:IsShown(), "the settings page replaces the list")
@@ -977,12 +977,12 @@ local ok, err = pcall(function()
   hideDoneBox:Fire("OnClick")
   check(not ns.W.Setting("hideDone"), "clicking again turns it off")
   check(not hideDoneBox.mark.shown, "and clears the box")
-  check(type(QuestwiseDB) == "table" and type(QuestwiseDB.settings) == "table", "settings are saved")
+  check(type(QuestwrightDB) == "table" and type(QuestwrightDB.settings) == "table", "settings are saved")
 
   -- State changes redraw the window.
   player.log[hogger] = true
   update()
-  SlashCmdList["QUESTWISE"]("home")
+  SlashCmdList["QUESTWRIGHT"]("home")
   local turnIn = false
   for _, row in ipairs(list.rows) do
     if row.kind == "section" and row.text == "Ready to turn in" then turnIn = true end
@@ -998,7 +998,7 @@ local ok, err = pcall(function()
   equal(Tooltips.NPCFromGUID("Player-1-0000"), nil, "players have no NPC id")
   GameTooltip:SetOwner()
   postCalls[2](GameTooltip, { guid = "Creature-0-3110-0-47-" .. dughan .. "-0000" })
-  check(GameTooltip:Text():find("QuestWise", 1, true), "the unit tooltip hook adds lines")
+  check(GameTooltip:Text():find("Questwright", 1, true), "the unit tooltip hook adds lines")
   GameTooltip:SetOwner()
   postCalls[23](GameTooltip, { id = hogger })
   check(GameTooltip:Text():find("XP", 1, true) == nil or true, "quest tooltip hook runs")
@@ -1010,10 +1010,10 @@ local ok, err = pcall(function()
 
   -- Map pins: off by default, and settings saved with them on are turned off once.
   for _, key in ipairs(ns.W.MAP_PINS) do
-    check(QuestwiseDB.settings[key] == false, "map pins start off: " .. key)
+    check(QuestwrightDB.settings[key] == false, "map pins start off: " .. key)
   end
-  check(QuestwiseDB.pinsOffByDefault, "the pins-off change is remembered")
-  for _, key in ipairs(ns.W.MAP_PINS) do QuestwiseDB.settings[key] = true end
+  check(QuestwrightDB.pinsOffByDefault, "the pins-off change is remembered")
+  for _, key in ipairs(ns.W.MAP_PINS) do QuestwrightDB.settings[key] = true end
   player.log = {}
   update()
   local pins = Pins.Collect(elwynnMap)
@@ -1056,11 +1056,11 @@ local ok, err = pcall(function()
     check(button.pin and button.shown, "minimap pins carry their pin")
   end
   near[1]:Fire("OnEnter")
-  check(GameTooltip:Text():find("Click: open in QuestWise", 1, true), "minimap pin tooltip")
-  QuestwiseDB.settings.minimapPins = false
+  check(GameTooltip:Text():find("Click: open in Questwright", 1, true), "minimap pin tooltip")
+  QuestwrightDB.settings.minimapPins = false
   Mini.Update()
   equal(#Mini.Shown(), 0, "turning minimap pins off hides them")
-  QuestwiseDB.settings.minimapPins = true
+  QuestwrightDB.settings.minimapPins = true
   player.position = nil
   update()
   Mini.Update()
@@ -1070,7 +1070,7 @@ local ok, err = pcall(function()
 
   -- Panels and text size.
   local W = ns.W
-  local db = QuestwiseDB
+  local db = QuestwrightDB
   local frameWidget = Window.Frame()
   local navPane = Window.Panes()
   frameWidget:SetSize(1200, 740)
@@ -1123,7 +1123,7 @@ local ok, err = pcall(function()
   equal(db.detailWidth, 640, "a panel cannot be dragged past its largest width")
   GetCursorPosition = nil
 
-  SlashCmdList["QUESTWISE"]("settings")
+  SlashCmdList["QUESTWRIGHT"]("settings")
   local page = Window.SettingsView()
   local textSlider = page.controls.textSize
   equal(textSlider.value.text, "110%", "the text size slider starts at 110%")
@@ -1198,9 +1198,9 @@ local ok, err = pcall(function()
   check(W.DB().zoom <= 1, "Fit zooms by the tree, not the padded canvas")
   treeView.holder:SetSize(600, 400)
   treeView:SetDirection("down")
-  SlashCmdList["QUESTWISE"]("settings")
+  SlashCmdList["QUESTWRIGHT"]("settings")
 
-  -- Questwise's own fonts follow the text size.
+  -- Questwright's own fonts follow the text size.
   local made = {}
   CreateFont = function(name)
     local font = newWidget("Font")
@@ -1211,15 +1211,15 @@ local ok, err = pcall(function()
   end
   GameFontHighlightSmall = { GetFont = function() return "Fonts/FRIZQT__.TTF", 10, "" end }
   W.ApplyFonts()
-  equal(W.F.body, "QuestwiseFont_body", "the body font is Questwise's own")
-  equal(made.QuestwiseFont_body.size, math.floor(12 * 1.1 + 0.5), "at 12 points times the text size")
+  equal(W.F.body, "QuestwrightFont_body", "the body font is Questwright's own")
+  equal(made.QuestwrightFont_body.size, math.floor(12 * 1.1 + 0.5), "at 12 points times the text size")
   Window.SetTextSize(1.5)
-  equal(made.QuestwiseFont_body.size, 18, "a larger text size resizes the font")
+  equal(made.QuestwrightFont_body.size, 18, "a larger text size resizes the font")
   Window.SetTextSize(1.1)
   CreateFont, GameFontHighlightSmall = nil, nil
 
   -- Quest rows share one place column, so experience lines up.
-  SlashCmdList["QUESTWISE"]("home")
+  SlashCmdList["QUESTWRIGHT"]("home")
   local placeWidths, xpWidths, questRows = {}, {}, 0
   for _, button in ipairs(list.buttons) do
     if button.shown and button.row and button.row.kind == "quest" then
@@ -1233,21 +1233,21 @@ local ok, err = pcall(function()
   equal(count(placeWidths), 1, "every quest row has the same place column width")
   equal(count(xpWidths), 1, "every quest row has the same experience column width")
 
-  -- /qw pins explains the pins.
+  -- /qwr pins explains the pins.
   local printedBefore = #printed
-  SlashCmdList["QUESTWISE"]("pins")
+  SlashCmdList["QUESTWRIGHT"]("pins")
   local report = table.concat(printed, "\n", printedBefore + 1)
-  check(report:find("settings: givers on", 1, true), "/qw pins lists the pin settings")
-  check(report:find("world map layer: not added", 1, true), "/qw pins says when the map has no pin layer")
-  check(report:find("pins for where you are", 1, true), "/qw pins counts the pins where the player is")
+  check(report:find("settings: givers on", 1, true), "/qwr pins lists the pin settings")
+  check(report:find("world map layer: not added", 1, true), "/qwr pins says when the map has no pin layer")
+  check(report:find("pins for where you are", 1, true), "/qwr pins counts the pins where the player is")
 
   -- Resizing.
   Window.Frame():Fire("OnSizeChanged", 1200, 800)
-  SlashCmdList["QUESTWISE"]("reset")
+  SlashCmdList["QUESTWRIGHT"]("reset")
   check(Window.Frame():IsShown(), "reset keeps the window open")
   equal(db.navWidth, nil, "reset forgets the panel widths")
   equal(db.detailWidth, nil, "reset forgets the quest panel width")
-  SlashCmdList["QUESTWISE"]("")
+  SlashCmdList["QUESTWRIGHT"]("")
   check(not Window.Frame():IsShown(), "the slash command closes an open window")
 end)
 check(ok, "window smoke test runs without errors: " .. tostring(err))

@@ -11,7 +11,7 @@ local EMPTY = U.EMPTY
 local Pins = { focus = nil }
 ns.Pins = Pins
 
-local TEMPLATE = "QuestwiseMapPinTemplate"
+local TEMPLATE = "QuestwrightMapPinTemplate"
 local MAX_OBJECTIVE_PINS = 240
 local MAX_GIVER_PINS = 200
 
@@ -177,7 +177,7 @@ function Pins.TooltipLines(pin)
     lines[#lines + 1] = { U.Color(Q.DifficultyColor(id) or W.T.gold, "[" .. (quest.l or "?") .. "] " .. quest.n)
       .. "  " .. U.Color(W.STATUS[status].color, Q.STATUS_TEXT[status]), 1, 1, 1 }
   end
-  lines[#lines + 1] = { "Click: open in QuestWise   Right-click: waypoint", 0.31, 0.76, 0.97 }
+  lines[#lines + 1] = { "Click: open in Questwright   Right-click: waypoint", 0.31, 0.76, 0.97 }
   local title = pin.name or ""
   if pin.kind == "turnin" then title = "Turn in: " .. title
   elseif pin.kind == "objective" then title = "Objective: " .. title end
@@ -190,7 +190,7 @@ end
 
 local provider
 
--- What happened last time the world map drew pins (for /qw pins).
+-- What happened last time the world map drew pins (for /qwr pins).
 Pins.status = { registered = false, map = nil, drawn = 0, error = nil }
 
 -- Map pins are not redrawn in combat (the map canvas calls functions that
@@ -213,7 +213,7 @@ end)
 
 -- The pin template in Pins.xml names this mixin: it exists from load on, and
 -- gets the map canvas pin behaviour once the world map is there.
-QuestwiseMapPinMixin = QuestwiseMapPinMixin or {}
+QuestwrightMapPinMixin = QuestwrightMapPinMixin or {}
 
 local AVAILABLE_ICON = "Interface\\GossipFrame\\AvailableQuestIcon"
 local TURNIN_ICON = "Interface\\GossipFrame\\ActiveQuestIcon"
@@ -230,7 +230,7 @@ local function report(message)
 end
 
 --- Adds the pin layer to the world map. The map's own code can load after
---- QuestWise, so this is tried at load and again when it arrives. Returns
+--- Questwright, so this is tried at load and again when it arrives. Returns
 --- true once the layer is on the map.
 function Pins.Register()
   if provider then return true end
@@ -239,15 +239,15 @@ function Pins.Register()
     return false
   end
   for key, value in pairs(MapCanvasPinMixin) do
-    if QuestwiseMapPinMixin[key] == nil then QuestwiseMapPinMixin[key] = value end
+    if QuestwrightMapPinMixin[key] == nil then QuestwrightMapPinMixin[key] = value end
   end
 
-  function QuestwiseMapPinMixin:OnLoad()
+  function QuestwrightMapPinMixin:OnLoad()
     if self.UseFrameLevelType then pcall(self.UseFrameLevelType, self, "PIN_FRAME_LEVEL_AREA_POI") end
     if self.SetScalingLimits then self:SetScalingLimits(1, 1, 1.25) end
   end
 
-  function QuestwiseMapPinMixin:OnAcquired(pin)
+  function QuestwrightMapPinMixin:OnAcquired(pin)
     self.pin = pin
     self:SetPosition(pin.x, pin.y)
     local icon, border = self.Icon, self.Border
@@ -278,21 +278,21 @@ function Pins.Register()
     end
   end
 
-  function QuestwiseMapPinMixin:OnMouseEnter()
+  function QuestwrightMapPinMixin:OnMouseEnter()
     local title, lines = Pins.TooltipLines(self.pin)
     W.Tip(self, title, lines)
   end
 
-  function QuestwiseMapPinMixin:OnMouseLeave()
+  function QuestwrightMapPinMixin:OnMouseLeave()
     W.HideTip()
   end
 
   -- Right-clicks would pass through to the map (zoom out) by default.
-  function QuestwiseMapPinMixin:ShouldMouseButtonBePassthrough()
+  function QuestwrightMapPinMixin:ShouldMouseButtonBePassthrough()
     return false
   end
 
-  function QuestwiseMapPinMixin:OnMouseUp(button, upInside)
+  function QuestwrightMapPinMixin:OnMouseUp(button, upInside)
     if upInside == false then return end
     local id = self.pin and self.pin.ids[1]
     if not id then return end

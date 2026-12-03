@@ -5,7 +5,7 @@ locals. Breaking either makes the whole file fail to load in the game.
 
 This is a text scan, not a parser: it counts file-level locals used inside
 each function that starts at column 0, which is an upper bound on its
-upvalues. Run: python tools/check_lua51.py Questwise
+upvalues. Run: python tools/check_lua51.py Questwright
 """
 import os
 import re
@@ -55,7 +55,7 @@ def check(path):
 
 
 def main():
-    root = sys.argv[1] if len(sys.argv) > 1 else "Questwise"
+    root = sys.argv[1] if len(sys.argv) > 1 else "Questwright"
     problems = []
     for folder, _, files in os.walk(root):
         for file in files:

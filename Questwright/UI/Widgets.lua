@@ -194,7 +194,7 @@ end
 -- Saved settings
 --------------------------------------------------------------------------------
 
--- Map and minimap pins are off by default: QuestWise is about questlines,
+-- Map and minimap pins are off by default: Questwright is about questlines,
 -- and map addons already mark quests. The pins still work when turned on.
 W.MAP_PINS = { "pinsAvailable", "pinsLog", "pinsFocus", "minimapPins" }
 W.DEFAULTS = {
@@ -213,11 +213,11 @@ W.WINDOW_SCALE = { 0.7, 1.4 }
 W.OPACITY = { 0.5, 1 }
 
 local db
---- QuestwiseDB, with defaults filled in on first use.
+--- QuestwrightDB, with defaults filled in on first use.
 function W.DB()
   if db then return db end
-  QuestwiseDB = type(QuestwiseDB) == "table" and QuestwiseDB or {}
-  db = QuestwiseDB
+  QuestwrightDB = type(QuestwrightDB) == "table" and QuestwrightDB or {}
+  db = QuestwrightDB
   db.collapsed = type(db.collapsed) == "table" and db.collapsed or {}
   db.navCollapsed = type(db.navCollapsed) == "table" and db.navCollapsed or {}
   db.settings = type(db.settings) == "table" and db.settings or {}
@@ -283,7 +283,7 @@ function W.S(pixels)
   return math.floor(pixels * W.Scale() + 0.5)
 end
 
--- QuestWise's own fonts: the game's look (font, color, shadow) at sizes that
+-- Questwright's own fonts: the game's look (font, color, shadow) at sizes that
 -- follow the text size setting. The game's small fonts are hard to read on
 -- large screens. Each entry: the game font it copies and its size at 1.
 local FONTS = {
@@ -310,7 +310,7 @@ function W.ApplyFonts()
   for role, spec in pairs(FONTS) do
     local base = U.Global(spec[1])
     if base and base.GetFont then
-      local name = "QuestwiseFont_" .. role
+      local name = "QuestwrightFont_" .. role
       local font = U.Global(name) or create(name)
       if font.CopyFontObject then font:CopyFontObject(base) end
       local path, _, flags = base:GetFont()

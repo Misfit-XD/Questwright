@@ -1,6 +1,6 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <!-- World map pin used by UI/Pins.lua. The mixin is created there. -->
-  <Frame name="QuestwiseMapPinTemplate" mixin="QuestwiseMapPinMixin" enableMouse="true" virtual="true">
+  <Frame name="QuestwrightMapPinTemplate" mixin="QuestwrightMapPinMixin" enableMouse="true" virtual="true">
     <Size x="16" y="16"/>
     <Layers>
       <Layer level="BACKGROUND">

@@ -51,7 +51,7 @@ function Mini.Edge(x, y, radiusPixels, square)
   return x / length * (radiusPixels - 4), y / length * (radiusPixels - 4)
 end
 
--- Nothing to place pins on: an empty list for /qw pins.
+-- Nothing to place pins on: an empty list for /qwr pins.
 if not (Minimap and CreateFrame) then
   function Mini.Shown() return {} end
   return

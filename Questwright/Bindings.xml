@@ -1,0 +1,5 @@
+<Bindings>
+  <Binding name="QUESTWRIGHT_TOGGLE" header="QUESTWRIGHT" category="ADDONS">
+    Questwright_Toggle()
+  </Binding>
+</Bindings>

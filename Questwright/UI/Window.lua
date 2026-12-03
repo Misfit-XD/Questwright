@@ -1,4 +1,4 @@
--- The QuestWise window. Left: zones, dungeons, raids and other goals with
+-- The Questwright window. Left: zones, dungeons, raids and other goals with
 -- progress. Middle: the home dashboard, a goal's questlines, a search, the
 -- quest log, a questline tree or the settings. Right: the selected quest.
 local _, ns = ...
@@ -54,7 +54,7 @@ function A.waypoint(target)
   local where = (Q.ZoneForMap(target.map) and Q.ZoneName(Q.ZoneForMap(target.map)) or "") .. " " .. U.Coords(target.x, target.y)
   local tomTom = U.Global("TomTom") -- optional waypoint addon
   if tomTom and tomTom.AddWaypoint then
-    tomTom:AddWaypoint(target.map, x, y, { title = target.title, from = "QuestWise" })
+    tomTom:AddWaypoint(target.map, x, y, { title = target.title, from = "Questwright" })
     U.Print("Waypoint set: " .. target.title .. " - " .. where)
     return
   end
@@ -758,10 +758,10 @@ end
 local function clamp(value, low, high) return math.max(low, math.min(high, value)) end
 
 local function makeSearch(parent)
-  local ok, box = pcall(CreateFrame, "EditBox", "QuestwiseSearchBox", parent, "SearchBoxTemplate")
+  local ok, box = pcall(CreateFrame, "EditBox", "QuestwrightSearchBox", parent, "SearchBoxTemplate")
   local templated = ok and box
   if not templated then
-    box = CreateFrame("EditBox", "QuestwiseSearchBox", parent)
+    box = CreateFrame("EditBox", "QuestwrightSearchBox", parent)
     box:SetTextInsets(8, 8, 0, 0)
     W.Fill(box, { 0, 0, 0, 0.5 })
     W.Border(box)
@@ -945,8 +945,8 @@ local function toggleNav()
 end
 
 local function paintTitle()
-  titleText:SetText(U.Color(W.T.gold, "QuestWise"))
-  versionText:SetText(U.Color(W.T.faint, "QuestWise " .. (Window.VERSION or "")))
+  titleText:SetText(U.Color(W.T.gold, "Questwright"))
+  versionText:SetText(U.Color(W.T.faint, "Questwright " .. (Window.VERSION or "")))
 end
 
 --- Switches the color theme (a key of W.THEMES) and redraws.
@@ -1133,7 +1133,7 @@ local function build()
   W.ApplyFonts()
   W.ApplyTheme(db.theme)
   measureRows()
-  frame = CreateFrame("Frame", "QuestwiseFrame", UIParent)
+  frame = CreateFrame("Frame", "QuestwrightFrame", UIParent)
   frame:SetScale(db.windowScale)
   -- First open: the default size, but never more than most of the screen.
   local screenWidth = number(UIParent:GetWidth(), MAX_WIDTH)
@@ -1151,7 +1151,7 @@ local function build()
   frame:EnableMouse(true)
   frame:SetClampedToScreen(true)
   frame:Hide()
-  tinsert(UISpecialFrames, "QuestwiseFrame") -- Escape closes the window
+  tinsert(UISpecialFrames, "QuestwrightFrame") -- Escape closes the window
   titleText = W.Chrome(frame)
 
   if frame.SetResizable then frame:SetResizable(true) end
@@ -1215,7 +1215,7 @@ end
 -- The version comes from the .toc, so there is one place to change it.
 do
   local getMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or U.Global("GetAddOnMetadata")
-  local ok, version = pcall(getMetadata or error, "Questwise", "Version")
+  local ok, version = pcall(getMetadata or error, "Questwright", "Version")
   Window.VERSION = ok and version or ""
 end
 
@@ -1270,14 +1270,14 @@ function Window.PinReport()
 end
 
 local HELP = {
-  "/qw - open or close the window",
-  "/qw <text> - search quests, NPCs, items and places",
-  "/qw here - quests for the zone or dungeon you are in",
-  "/qw home - what to do now",
-  "/qw log - your quest log",
-  "/qw settings - theme, text size, lists, tooltips and map pins",
-  "/qw reset - default window size, place, panel widths and tree zoom",
-  "/qw pins - why map or minimap pins are (not) showing",
+  "/qwr - open or close the window",
+  "/qwr <text> - search quests, NPCs, items and places",
+  "/qwr here - quests for the zone or dungeon you are in",
+  "/qwr home - what to do now",
+  "/qwr log - your quest log",
+  "/qwr settings - theme, text size, lists, tooltips and map pins",
+  "/qwr reset - default window size, place, panel widths and tree zoom",
+  "/qwr pins - why map or minimap pins are (not) showing",
   "In the game's quest log: Alt-click a quest to open it here.",
 }
 
@@ -1326,17 +1326,17 @@ U.On("PLAYER_LOGIN", function()
   local db = W.DB()
   if db.welcomed then return end
   db.welcomed = true
-  U.Print("Type /qw to open QuestWise, /qw help for commands. Alt-click a quest in your quest log to open it here.")
+  U.Print("Type /qwr to open Questwright, /qwr help for commands. Alt-click a quest in your quest log to open it here.")
 end)
 
-SLASH_QUESTWISE1 = "/qw"
-SLASH_QUESTWISE2 = "/questwise"
-SlashCmdList["QUESTWISE"] = function(message)
+SLASH_QUESTWRIGHT1 = "/qwr"
+SLASH_QUESTWRIGHT2 = "/questwright"
+SlashCmdList["QUESTWRIGHT"] = function(message)
   Window.Toggle(message and message:gsub("^%s+", ""):gsub("%s+$", "") or "")
 end
 
 -- Minimap addon menu and key binding.
-function Questwise_OnAddonCompartmentClick() Window.Toggle("") end
-function Questwise_Toggle() Window.Toggle("") end
-BINDING_HEADER_QUESTWISE = "QuestWise"
-BINDING_NAME_QUESTWISE_TOGGLE = "Open or close QuestWise"
+function Questwright_OnAddonCompartmentClick() Window.Toggle("") end
+function Questwright_Toggle() Window.Toggle("") end
+BINDING_HEADER_QUESTWRIGHT = "Questwright"
+BINDING_NAME_QUESTWRIGHT_TOGGLE = "Open or close Questwright"

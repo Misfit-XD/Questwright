@@ -1,11 +1,11 @@
 ## Interface: 16001
-## Title: QuestWise
+## Title: Questwright
 ## Notes: Every quest and questline for your character: what to do next, where to go, why a quest is locked, and what it gives.
 ## Author: Misfit
 ## Version: 1.0.0
-## SavedVariables: QuestwiseDB
+## SavedVariables: QuestwrightDB
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
-## AddonCompartmentFunc: Questwise_OnAddonCompartmentClick
+## AddonCompartmentFunc: Questwright_OnAddonCompartmentClick
 ## Category: Quests
 ## X-License: GPL-3.0
 

@@ -277,10 +277,10 @@ function Detail.Render(doc, id, keepScroll)
   doc:Begin(keepScroll)
   local quest = id and data.quests[id]
   if not quest then
-    doc:Text(U.Color(W.T.gold, "QuestWise"), W.F.header)
+    doc:Text(U.Color(W.T.gold, "Questwright"), W.F.header)
     doc:Text(U.Color(W.T.dim, "Click a quest to see what it asks for, where to go, what it needs and what it gives."), W.F.body, 0, 10)
     doc:Text(U.Color(W.T.dim, "Right-click a quest: waypoint.  Ctrl-click: questline tree."), W.F.body, 0, 6)
-    doc:Text(U.Color(W.T.dim, "In the game's quest log, Alt-click a quest to open it here. Type /qw help for commands."), W.F.body)
+    doc:Text(U.Color(W.T.dim, "In the game's quest log, Alt-click a quest to open it here. Type /qwr help for commands."), W.F.body)
     doc:Finish()
     return
   end

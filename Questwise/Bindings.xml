@@ -1,5 +1,0 @@
-<Bindings>
-  <Binding name="QUESTWISE_TOGGLE" header="QUESTWISE" category="ADDONS">
-    Questwise_Toggle()
-  </Binding>
-</Bindings>

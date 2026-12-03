@@ -1,23 +1,23 @@
-QuestWise - for World of Warcraft: Forever
+Questwright - for World of Warcraft: Forever
 
 Every quest and questline your character can do: what to do next, where to
 go, why a quest is not available yet, and what it gives.
 
 INSTALL
-  Copy the Questwise folder into
+  Copy the Questwright folder into
     World of Warcraft\_forever_\Interface\AddOns\
 
 OPEN IT
-  /qw            open or close the window (also: key binding, addon menu)
-  /qw <text>     search quests, NPCs, items and places
-  /qw here       quests for the zone or dungeon you are in
-  /qw home       what to do now
-  /qw log        your quest log, ready quests first
-  /qw settings   settings
-  /qw reset      default window size, place, panel widths and tree zoom
-  /qw pins       why map or minimap pins are (not) showing
-  /qw help       list these commands
-  In the game's quest log: Alt-click a quest to open it in QuestWise.
+  /qwr            open or close the window (also: key binding, addon menu)
+  /qwr <text>     search quests, NPCs, items and places
+  /qwr here       quests for the zone or dungeon you are in
+  /qwr home       what to do now
+  /qwr log        your quest log, ready quests first
+  /qwr settings   settings
+  /qwr reset      default window size, place, panel widths and tree zoom
+  /qwr pins       why map or minimap pins are (not) showing
+  /qwr help       list these commands
+  In the game's quest log: Alt-click a quest to open it in Questwright.
 
 THE WINDOW
   Left     Zones, dungeons, raids, battlegrounds and class, profession and
@@ -95,5 +95,5 @@ NOTES
 LICENSE
   GPLv3 (see LICENSE.md). The quest data is derived from QuestieDB and
   Questie (github.com/Questie). The Questie team allows copying their work
-  under the GPLv3 terms; see their LICENSE.md files. QuestWise is not made
+  under the GPLv3 terms; see their LICENSE.md files. Questwright is not made
   by or affiliated with the Questie team.

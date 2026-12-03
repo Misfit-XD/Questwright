@@ -1,8 +1,8 @@
--- QuestWise lines in the game's own tooltips:
+-- Questwright lines in the game's own tooltips:
 --   quests (quest log entries and quest links): questline position and XP,
 --   NPCs: quests they give, take, or that need them killed,
 --   items: quests they start or are needed for.
--- Alt-click a quest in the quest log to open it in QuestWise. Every hook is
+-- Alt-click a quest in the quest log to open it in Questwright. Every hook is
 -- optional; a client without the frame or function gets no extra lines.
 local _, ns = ...
 local U, Q, W, State, Window, data = ns.U, ns.Q, ns.W, ns.State, ns.Window, ns.data
@@ -11,7 +11,7 @@ local Tooltips = {}
 ns.Tooltips = Tooltips
 
 -- The block title, in the current theme's accent color.
-local function header() return U.Color(W.T.accent, "QuestWise") end
+local function header() return U.Color(W.T.accent, "Questwright") end
 local MAX_LINES = 4
 
 local function questLine(id, prefix)
@@ -43,7 +43,7 @@ function Tooltips.QuestLines(id, fromLog)
     local xp = Q.ExpectedXP(id)
     if xp then lines[#lines + 1] = "  " .. U.Color(W.T.xp, Q.XPText(xp, false)) end
   end
-  if fromLog then lines[#lines + 1] = U.Color(W.T.accent, "  Alt-click: open in QuestWise") end
+  if fromLog then lines[#lines + 1] = U.Color(W.T.accent, "  Alt-click: open in Questwright") end
   return lines
 end
 

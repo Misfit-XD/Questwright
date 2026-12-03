@@ -3,7 +3,7 @@ local addonName, ns = ...
 
 local U = {}
 ns.U = U
-ns.name = addonName or "Questwise"
+ns.name = addonName or "Questwright"
 
 U.EMPTY = setmetatable({}, { __newindex = function() error("U.EMPTY is read-only", 2) end })
 
@@ -133,6 +133,6 @@ end
 
 --- Prints a line in the chat frame with the addon prefix.
 function U.Print(text)
-  local line = "|cff4fc3f7QuestWise:|r " .. text
+  local line = "|cff4fc3f7Questwright:|r " .. text
   if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage(line) else print(line) end
 end
