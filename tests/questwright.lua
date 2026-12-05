@@ -1441,6 +1441,85 @@ local ok, err = pcall(function()
   printedBefore = #printed
   U.Fire("PLAYER_LOGIN")
   check(not table.concat(printed, " ", printedBefore + 1):find("New in", 1, true), "and only once")
+
+  -- The resize grip: a click that does not drag keeps the size (the game
+  -- grows a window sized from a CENTER anchor), and the window never ends up
+  -- larger than the screen or off it.
+  local win, grip = Window.Frame(), Window.resizeGrip
+  UIParent.width, UIParent.height = 1920, 1080
+  local point, left, top = nil, 300, 900
+  win.GetLeft = function() return left end
+  win.GetTop = function() return top end
+  win.ClearAllPoints = function() point = nil end
+  win.SetPoint = function(_, p, _, _, x, y) point = { p, x, y }; if x then left, top = x, y end end
+  win.StartSizing = function(self) self:SetSize(self.width + 60, self.height + 40) end
+  local cursor = { 500, 500 }
+  GetCursorPosition = function() return cursor[1], cursor[2] end
+  win:SetSize(1200, 740)
+  grip:Fire("OnMouseDown")
+  check(point and point[1] == "TOPLEFT" and point[2] == 300, "sizing starts from a top left anchor")
+  grip:Fire("OnMouseUp")
+  check(win:GetWidth() == 1200 and win:GetHeight() == 740, "clicking the resize grip without dragging keeps the size")
+  grip:Fire("OnMouseDown")
+  cursor = { 560, 460 }
+  grip:Fire("OnMouseUp")
+  check(win:GetWidth() == 1260 and win:GetHeight() == 780, "dragging the resize grip resizes the window")
+  win:SetSize(3000, 2000)
+  left, top = 1500, 1000
+  grip:Fire("OnMouseDown")
+  grip:Fire("OnMouseUp")
+  check(win:GetWidth() == 1904 and win:GetHeight() == 1048, "the window never grows past the screen, less a margin")
+  check(point and point[2] == 16 and point[3] == 1048, "and moves back on screen, title badge included")
+  check(W.DB().width == 1904 and W.DB().height == 1048, "the fitted size is saved")
+  -- The mini window's grip: same click guard; the saved height is a limit the
+  -- player sets, not the height the window shrank to.
+  SlashCmdList["QUESTWRIGHT"]("mini")
+  local mf, mgrip = Compact.MiniFrame(), Compact.MiniFrame().grip
+  local mpoint
+  mf.GetLeft = function() return 400 end
+  mf.GetTop = function() return 700 end
+  mf.ClearAllPoints = function() mpoint = nil end
+  mf.SetPoint = function(_, p) mpoint = p end
+  mf.StartSizing = function(self) self:SetSize(self.width + 50, self.height + 50) end
+  Compact.Saved().miniHeight = 600
+  mf:SetSize(340, 150)
+  cursor = { 500, 500 }
+  mgrip:Fire("OnMouseDown")
+  check(mpoint == "TOPLEFT", "mini window sizing starts from a top left anchor")
+  mgrip:Fire("OnMouseUp")
+  check(mf:GetWidth() == 340 and Compact.Saved().miniHeight == 600, "clicking the mini grip changes nothing")
+  mf.StartSizing = function(self) self:SetWidth(self.width + 80) end
+  mgrip:Fire("OnMouseDown")
+  cursor = { 580, 500 }
+  mgrip:Fire("OnMouseUp")
+  check(Compact.Saved().miniWidth == 420 and Compact.Saved().miniHeight == 600,
+    "widening the mini window keeps the height limit the player chose")
+  SlashCmdList["QUESTWRIGHT"]("")
+  GetCursorPosition, UIParent.width, UIParent.height = nil, nil, nil
+
+  -- The bar: a drag is not a click, and the press after it is a click again.
+  local barFrame, waypoints = Compact.BarFrame(), 0
+  local oldWaypoint = ns.A.waypoint
+  ns.A.waypoint = function() waypoints = waypoints + 1 end
+  barFrame:Fire("OnMouseDown")
+  barFrame:Fire("OnDragStart")
+  barFrame:Fire("OnDragStop")
+  barFrame:Fire("OnClick")
+  barFrame:Fire("OnMouseDown")
+  barFrame:Fire("OnDragStart")
+  barFrame:Fire("OnDragStop")
+  barFrame:Fire("OnMouseDown")
+  local before = waypoints
+  barFrame:Fire("OnClick")
+  check(barFrame.dragged == false, "a press after a drag is a click again, even when the game sent no click for the drag")
+  ns.A.waypoint = oldWaypoint
+  check(before == 0, "dragging the bar sets no waypoint")
+
+  -- Quest givers head their quests with an icon for the kind of giver.
+  local poster = W.SourceHeading({ t = "object", n = "Wanted Poster" })
+  check(poster:find("Cursor", 1, true) and poster:find("Wanted Poster", 1, true) and not poster:find("find:", 1, true),
+    "an object quest giver heading shows an icon, not the word find:")
+  check(W.SourceHeading({ t = "npc", n = "Gnoarn" }):find("Speak", 1, true), "a person quest giver heading shows a speech icon")
 end)
 check(ok, "window smoke test runs without errors: " .. tostring(err))
 

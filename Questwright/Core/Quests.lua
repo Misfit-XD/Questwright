@@ -521,9 +521,11 @@ local SOURCE_WORDS = {
 
 --- "Marshal McBride", "find: Wanted Poster", "loot: An Unsent Letter
 --- (Edwin VanCleef)"; long: "Talk to ...", "Find ... (in the world)",
---- "Loot X from Y".
-function Q.SourceText(source, long)
+--- "Loot X from Y"; bare: the name without the "find: " or "loot: " word,
+--- for places that show the kind of source another way.
+function Q.SourceText(source, long, bare)
   local words = SOURCE_WORDS[source.t] or SOURCE_WORDS.npc
+  if bare then words = SOURCE_WORDS.npc end
   local from = ""
   if source.from then
     from = long and (" from " .. source.from) or (" (" .. source.from .. ")")

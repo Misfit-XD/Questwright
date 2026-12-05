@@ -126,7 +126,7 @@ function Compact.Rows()
   if #groups > 0 then
     section("nearby", "Pick up nearby")
     for _, group in ipairs(groups) do
-      rows[#rows + 1] = { kind = "group", text = Q.SourceText(group.source),
+      rows[#rows + 1] = { kind = "group", text = Q.SourceText(group.source), source = group.source,
         right = group.distance and U.Color(W.T.accent, Q.DistanceText(group.distance)) or "",
         target = Q.TargetFor(group.spot, group.source.n) }
       for _, id in ipairs(group.quests) do quest(id, "available", "", 10) end
@@ -176,7 +176,7 @@ local function drawRow(button, row, index)
     button.fold:Show()
     indent = 22
   elseif row.kind == "group" then
-    left = U.Color(W.T.white, row.text)
+    left = row.source and W.SourceHeading(row.source) or U.Color(W.T.white, row.text)
   else
     left = U.Color(W.T.dim, row.text)
   end
@@ -206,7 +206,7 @@ local function rowTooltip(button)
     lines[#lines + 1] = { "Click: open in the full window   Right-click: waypoint   Shift-click: chat", 0.31, 0.76, 0.97 }
     W.Tip(button, "[" .. (quest.l or "?") .. "] " .. quest.n, lines)
   elseif row.kind == "group" and row.target then
-    W.Tip(button, row.text, { { "Click: set a waypoint", 0.31, 0.76, 0.97 } })
+    W.Tip(button, row.source and Q.SourceText(row.source, true) or row.text, { { "Click: set a waypoint", 0.31, 0.76, 0.97 } })
   elseif row.kind == "section" then
     W.Tip(button, row.text, { { "Click: fold or unfold", 0.31, 0.76, 0.97 } })
   end
@@ -287,13 +287,22 @@ end
 State.Subscribe(refreshSoon)
 U.On("ZONE_CHANGED_NEW_AREA", refreshSoon)
 
--- Distances follow the player while a small view is open.
+-- Distances follow the player while a small view is open: every 3 seconds,
+-- once the player has moved (or changed map).
 local function followPlayer(frame)
-  local elapsed = 0
+  local elapsed, lastSpot = 0, nil
   frame:SetScript("OnUpdate", function(_, delta)
     elapsed = elapsed + (delta or 0)
     if elapsed < 3 then return end
     elapsed = 0
+    local spot = Q.PlayerSpot()
+    if lastSpot and spot and lastSpot.map == spot.map then
+      if not (spot.x and lastSpot.x) then return end
+      if math.abs(spot.x - lastSpot.x) + math.abs(spot.y - lastSpot.y) < 1.5 then return end
+    elseif not spot and not lastSpot then
+      return
+    end
+    lastSpot = spot
     Compact.Refresh()
   end)
 end
@@ -365,18 +374,18 @@ local function buildMini()
   if mini.SetResizable then mini:SetResizable(true) end
   if mini.SetResizeBounds then mini:SetResizeBounds(MINI_MIN_WIDTH, MINI_MIN_HEIGHT, MINI_MAX_WIDTH, MINI_MAX_HEIGHT)
   elseif mini.SetMinResize then mini:SetMinResize(MINI_MIN_WIDTH, MINI_MIN_HEIGHT) end
-  local grip = CreateFrame("Button", nil, mini)
-  grip:SetSize(16, 16)
-  grip:SetPoint("BOTTOMRIGHT", -6, 6)
-  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-  grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-  grip:SetScript("OnMouseDown", function() mini:StartSizing("BOTTOMRIGHT") end)
-  grip:SetScript("OnMouseUp", function()
-    mini:StopMovingOrSizing()
-    saved().miniWidth, saved().miniHeight = mini:GetWidth(), mini:GetHeight()
+  -- The saved height is the most the window may take; it shrinks below it
+  -- to fit a short list. Only a change the player made moves the limit.
+  local grip = W.SizeGrip(mini, function(before)
+    local c = saved()
+    local width, height = number(mini:GetWidth(), MINI_WIDTH), number(mini:GetHeight(), MINI_HEIGHT)
+    if math.abs(width - number(before.width, width)) >= 1 then c.miniWidth = width end
+    if math.abs(height - number(before.height, height)) >= 1 then c.miniHeight = height end
     savePoint(mini, "miniPoint")
+    Compact.Refresh()
   end)
+  grip:SetPoint("BOTTOMRIGHT", -6, 6)
+  mini.grip = grip
   mini:HookScript("OnSizeChanged", function() if mini:IsShown() then list:Render() end end)
   mini:SetScript("OnShow", function()
     list:SetRowHeight(W.S(ROW_HEIGHT))
@@ -396,10 +405,10 @@ local function buildBar()
   bar:Hide()
   -- The window's metal border is too thick for one line: the thin panel border fits.
   W.Panel(bar, W.C.bg)
-  makeMovable(bar, bar, function()
-    bar.dragged = true
-    savePoint(bar, "barPoint")
-  end)
+  makeMovable(bar, bar, function() savePoint(bar, "barPoint") end)
+  -- A drag is not a click: remember it for this press only.
+  bar:SetScript("OnMouseDown", function(self) self.dragged = false end)
+  bar:HookScript("OnDragStart", function(self) self.dragged = true end)
 
   local close = W.Button(bar, "x", 22, function() Compact.HideAll() end, "Close.", 20)
   close.tipTitle = "Close"

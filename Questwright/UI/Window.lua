@@ -286,14 +286,15 @@ local function questColumns(rowWidth)
 end
 
 -- Places the fixed columns of a row for the current text size.
-local function fitRow(button)
-  if button.metrics == metrics.version then return end
-  button.metrics = metrics.version
+-- shift: how far the whole row is indented (quests under their quest giver).
+local function fitRow(button, shift)
+  if button.metrics == metrics.version and button.shift == shift then return end
+  button.metrics, button.shift = metrics.version, shift
   button.tag:ClearAllPoints()
-  button.tag:SetPoint("LEFT", W.S(10), 0)
+  button.tag:SetPoint("LEFT", W.S(10 + shift), 0)
   button.tag:SetWidth(metrics.tag)
   button.level:ClearAllPoints()
-  button.level:SetPoint("LEFT", metrics.levelX, 0)
+  button.level:SetPoint("LEFT", metrics.levelX + W.S(shift), 0)
   button.level:SetWidth(metrics.level)
 end
 
@@ -302,7 +303,7 @@ local function drawRow(button, row, index)
   -- indent is in pixels at text size 1.
   local left, right, indent, fill, xp = "", row.right or "", 10, nil, ""
   local icons = EMPTY
-  fitRow(button)
+  fitRow(button, kind == "quest" and row.indent or 0)
   button.tag:SetText("")
   button.level:SetText("")
   button.fold:Hide()
@@ -330,7 +331,7 @@ local function drawRow(button, row, index)
   elseif kind == "section" then
     left, fill = U.Color(W.T.accent, row.text), FILL.section
   elseif kind == "group" then
-    left, indent = U.Color(W.T.white, row.text), 20
+    left = row.source and W.SourceHeading(row.source) or U.Color(W.T.white, row.text)
   elseif kind == "header" then
     local complete = row.total and row.done == row.total
     left = complete and U.Color("ff80c080", row.text) or U.Color(W.T.gold, row.text)
@@ -417,7 +418,7 @@ local function rowTooltip(button)
     lines[#lines + 1] = { "Click: details   Right-click: waypoint   Ctrl-click: tree   Shift-click: chat", 0.31, 0.76, 0.97 }
     W.Tip(button, "[" .. (quest.l or "?") .. "] " .. quest.n, lines)
   elseif row.kind == "group" and row.target then
-    W.Tip(button, row.text, { { "Click: set a waypoint", 0.31, 0.76, 0.97 } })
+    W.Tip(button, row.source and Q.SourceText(row.source, true) or row.text, { { "Click: set a waypoint", 0.31, 0.76, 0.97 } })
   elseif row.kind == "header" and row.chain then
     local lines = {}
     if row.partial then
@@ -487,11 +488,11 @@ local function homeRows()
   for _, group in ipairs(groups) do
     local where = Q.SpotText(group.spot)
     if group.distance then where = where .. "  " .. U.Color(W.T.accent, Q.DistanceText(group.distance)) end
-    rows[#rows + 1] = { kind = "group", text = Q.SourceText(group.source), right = where,
+    rows[#rows + 1] = { kind = "group", text = Q.SourceText(group.source), source = group.source, right = where,
       target = Q.TargetFor(group.spot, group.source.n) }
     for _, id in ipairs(group.quests) do
       local xp, exact = Q.XP(id, "available")
-      rows[#rows + 1] = { kind = "quest", id = id, status = "available", right = "", xp = xp, exact = exact, indent = 12 }
+      rows[#rows + 1] = { kind = "quest", id = id, status = "available", right = "", xp = xp, exact = exact, indent = 18 }
       ids[#ids + 1] = id
     end
   end
@@ -910,10 +911,51 @@ end
 --- text size) and widens the window when it is now too narrow.
 function Window.UpdateResizeBounds()
   local minWidth = Window.MinWidth()
-  if frame.SetResizeBounds then frame:SetResizeBounds(minWidth, MIN_HEIGHT, MAX_WIDTH, MAX_HEIGHT)
-  elseif frame.SetMinResize then frame:SetMinResize(minWidth, MIN_HEIGHT) end
+  local maxWidth, maxHeight = Window.ScreenSize()
+  if frame.SetResizeBounds then
+    frame:SetResizeBounds(minWidth, MIN_HEIGHT, math.max(minWidth, maxWidth), math.max(MIN_HEIGHT, maxHeight))
+  elseif frame.SetMinResize then
+    frame:SetMinResize(minWidth, MIN_HEIGHT)
+    if frame.SetMaxResize then frame:SetMaxResize(math.max(minWidth, maxWidth), math.max(MIN_HEIGHT, maxHeight)) end
+  end
   local width = frame:GetWidth()
   if type(width) == "number" and width > 0 and width < minWidth then frame:SetWidth(minWidth) end
+end
+
+-- Room kept free around the window when it is fitted to the screen. The top
+-- also keeps clear of the title badge, which sticks out above the frame.
+local SCREEN_MARGIN, TITLE_ROOM = 8, 24
+
+local function screen()
+  local scale = number(frame and frame:GetScale(), 1)
+  return number(UIParent:GetWidth(), MAX_WIDTH) / scale, number(UIParent:GetHeight(), MAX_HEIGHT) / scale
+end
+
+--- The largest the window may be: the screen at the window's own scale, less
+--- a small margin and room for the title badge.
+function Window.ScreenSize()
+  local width, height = screen()
+  return math.min(MAX_WIDTH, width - 2 * SCREEN_MARGIN), math.min(MAX_HEIGHT, height - TITLE_ROOM - SCREEN_MARGIN)
+end
+
+--- Shrinks the window to fit the screen and moves it back on screen.
+function Window.FitToScreen()
+  local maxWidth, maxHeight = Window.ScreenSize()
+  local width, height = number(frame:GetWidth(), DEFAULT_WIDTH), number(frame:GetHeight(), DEFAULT_HEIGHT)
+  if width > maxWidth or height > maxHeight then
+    width = math.max(Window.MinWidth(), math.min(width, maxWidth))
+    height = math.max(MIN_HEIGHT, math.min(height, maxHeight))
+    frame:SetSize(width, height)
+  end
+  local left, top = frame:GetLeft(), frame:GetTop()
+  if type(left) ~= "number" or type(top) ~= "number" then return end
+  local screenWidth, screenHeight = screen()
+  local x = math.max(0, math.min(left, screenWidth - width))
+  local y = math.min(screenHeight - TITLE_ROOM, math.max(top, height))
+  if x ~= left or y ~= top then
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+  end
 end
 
 --- Sets the text size (one of W.TEXT_SIZES) and redraws everything.
@@ -965,12 +1007,8 @@ function Window.SetWindowScale(value)
   frame:SetScale(db.windowScale)
   if ns.Compact then ns.Compact.ApplyScale(db.windowScale) end
   -- Keep the whole window on screen at the new scale.
-  local maxWidth = number(UIParent:GetWidth(), MAX_WIDTH) / db.windowScale
-  local maxHeight = number(UIParent:GetHeight(), MAX_HEIGHT) / db.windowScale
-  local width, height = number(frame:GetWidth(), DEFAULT_WIDTH), number(frame:GetHeight(), DEFAULT_HEIGHT)
-  if width > maxWidth or height > maxHeight then
-    frame:SetSize(math.max(Window.MinWidth(), math.min(width, maxWidth)), math.max(MIN_HEIGHT, math.min(height, maxHeight)))
-  end
+  Window.UpdateResizeBounds()
+  Window.FitToScreen()
   savePlace()
 end
 
@@ -1156,6 +1194,7 @@ local function build()
   else
     frame:SetPoint("CENTER")
   end
+  Window.FitToScreen()
   frame:SetFrameStrata("HIGH")
   frame:SetToplevel(true)
   frame:SetMovable(true)
@@ -1167,18 +1206,14 @@ local function build()
 
   if frame.SetResizable then frame:SetResizable(true) end
   Window.UpdateResizeBounds()
-  local grip = CreateFrame("Button", nil, frame)
-  grip:SetSize(16, 16)
-  grip:SetPoint("BOTTOMRIGHT", -7, 7)
-  grip:SetFrameLevel((frame:GetFrameLevel() or 1) + 20)
-  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-  grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-  grip:SetScript("OnMouseDown", function() frame:StartSizing("BOTTOMRIGHT") end)
-  grip:SetScript("OnMouseUp", function()
-    frame:StopMovingOrSizing()
+  -- The grip keeps the window on screen after every resize.
+  local grip = W.SizeGrip(frame, function()
+    Window.FitToScreen()
     savePlace()
   end)
+  grip:SetPoint("BOTTOMRIGHT", -7, 7)
+  grip:SetFrameLevel((frame:GetFrameLevel() or 1) + 20)
+  Window.resizeGrip = grip
 
   buildTitleBar(db)
   buildPanes(db)
@@ -1331,6 +1366,7 @@ function Window.Toggle(command, anchor)
     if type(left) == "number" and type(top) == "number" then
       frame:ClearAllPoints()
       frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+      Window.FitToScreen()
       savePlace()
     end
     frame:Show()
@@ -1352,6 +1388,16 @@ function Window.Toggle(command, anchor)
     frame:Show()
   end
 end
+
+-- A new resolution or UI scale changes how much of the window fits.
+local function screenChanged()
+  if not frame then return end
+  Window.UpdateResizeBounds()
+  Window.FitToScreen()
+  savePlace()
+end
+U.On("DISPLAY_SIZE_CHANGED", screenChanged)
+U.On("UI_SCALE_CHANGED", screenChanged)
 
 -- One line on the very first login, so new players know how to open it,
 -- and one line once after an update that adds something to find.

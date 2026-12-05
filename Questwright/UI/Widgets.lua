@@ -190,6 +190,20 @@ function W.StatusIcon(status)
   return "|T" .. info.icon[1] .. ":" .. size .. ":" .. size .. tint .. "|t"
 end
 
+local SOURCE_ICONS = {
+  npc = "Interface\\Cursor\\Speak",
+  object = "Interface\\Cursor\\Interact",
+  item = "Interface\\Cursor\\Pickup",
+}
+
+--- A quest giver as a list heading: an icon for the kind of giver (someone to
+--- talk to, something to find in the world, something to loot) and its name.
+function W.SourceHeading(source)
+  local size = W.S(15)
+  local icon = SOURCE_ICONS[source.t] or SOURCE_ICONS.npc
+  return "|T" .. icon .. ":" .. size .. ":" .. size .. "|t " .. U.Color(W.T.gold, Q.SourceText(source, false, true))
+end
+
 --------------------------------------------------------------------------------
 -- Saved settings
 --------------------------------------------------------------------------------
@@ -1125,6 +1139,44 @@ function W.StatusTag(id, status)
     tag = "lvl " .. (quest and quest.r or "?")
   end
   return W.StatusIcon(status) .. " " .. U.Color(info.color, tag)
+end
+
+--- A resize grip in the bottom right corner of frame. Sizing from that corner
+--- only works right while the frame is anchored by its top left corner;
+--- anchored any other way (CENTER, TOPRIGHT), the game grows the frame on
+--- every click. So the grip re-anchors first and undoes a click that did not
+--- drag. onDone(before) runs after every use, with the size before it
+--- ({ width, height }).
+function W.SizeGrip(frame, onDone)
+  local grip = CreateFrame("Button", nil, frame)
+  grip:SetSize(16, 16)
+  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+  grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+  local sizing
+  grip:SetScript("OnMouseDown", function()
+    local left, top = frame:GetLeft(), frame:GetTop()
+    if type(left) == "number" and type(top) == "number" then
+      frame:ClearAllPoints()
+      frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+    end
+    local x, y
+    if GetCursorPosition then x, y = GetCursorPosition() end
+    sizing = { width = frame:GetWidth(), height = frame:GetHeight(), x = x, y = y }
+    frame:StartSizing("BOTTOMRIGHT")
+  end)
+  grip:SetScript("OnMouseUp", function()
+    frame:StopMovingOrSizing()
+    local before = sizing or { width = frame:GetWidth(), height = frame:GetHeight() }
+    sizing = nil
+    local x, y
+    if GetCursorPosition then x, y = GetCursorPosition() end
+    if before.x and x and math.abs(x - before.x) + math.abs(y - before.y) < 3 then
+      frame:SetSize(before.width, before.height)
+    end
+    onDone(before)
+  end)
+  return grip
 end
 
 --- Shift-click on a quest (the game's "chat link" modifier) with a chat box
