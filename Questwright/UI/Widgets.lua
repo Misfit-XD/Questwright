@@ -199,7 +199,7 @@ end
 W.MAP_PINS = { "pinsAvailable", "pinsLog", "pinsFocus", "minimapPins" }
 W.DEFAULTS = {
   hideDone = false, hideGrey = true, pinsAvailable = false, pinsLog = false, pinsFocus = false,
-  tooltips = true, unitTooltips = true, minimapPins = false,
+  tooltips = true, unitTooltips = true, minimapPins = false, minimapButton = true, hideInCombat = true,
 }
 
 -- Text sizes the A- / A+ buttons step through; the slider goes between the
@@ -1125,6 +1125,24 @@ function W.StatusTag(id, status)
     tag = "lvl " .. (quest and quest.r or "?")
   end
   return W.StatusIcon(status) .. " " .. U.Color(info.color, tag)
+end
+
+--- Shift-click on a quest (the game's "chat link" modifier) with a chat box
+--- open puts the quest into it, the way the game's quest log does. A quest in
+--- the log goes in as a link; any other quest as its plain name, because the
+--- server may refuse quest links made by hand. Returns true when it did.
+function W.LinkQuest(id)
+  local modified = U.Global("IsModifiedClick")
+  if not (modified and modified("CHATLINK")) then return false end
+  local util = U.Global("ChatFrameUtil")
+  local insert = (util and util.InsertLink) or U.Global("ChatEdit_InsertLink")
+  local active = (util and util.GetActiveWindow) or U.Global("ChatEdit_GetActiveWindow")
+  local quest = Q.Quest(id)
+  if not (quest and insert and active and active()) then return false end
+  local questLog = U.Global("C_QuestLog")
+  local getLink = (questLog and questLog.GetQuestLink) or U.Global("GetQuestLink")
+  local link = getLink and getLink(id)
+  return insert(type(link) == "string" and link ~= "" and link or quest.n) and true or false
 end
 
 --- A quest name: grey once done or skipped.

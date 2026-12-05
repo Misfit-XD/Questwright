@@ -414,7 +414,7 @@ local function rowTooltip(button)
     local reason = Q.ReasonText(id)
     if reason then lines[#lines + 1] = reason end
     for _, line in ipairs(Q.PickupLines(id)) do lines[#lines + 1] = { line, 0.7, 0.7, 0.7, true } end
-    lines[#lines + 1] = { "Click: details   Right-click: waypoint   Ctrl-click: tree", 0.31, 0.76, 0.97 }
+    lines[#lines + 1] = { "Click: details   Right-click: waypoint   Ctrl-click: tree   Shift-click: chat", 0.31, 0.76, 0.97 }
     W.Tip(button, "[" .. (quest.l or "?") .. "] " .. quest.n, lines)
   elseif row.kind == "group" and row.target then
     W.Tip(button, row.text, { { "Click: set a waypoint", 0.31, 0.76, 0.97 } })
@@ -431,6 +431,7 @@ end
 local function onRowClick(button, mouseButton)
   local row = button.row
   if row.kind == "quest" then
+    if mouseButton ~= "RightButton" and W.LinkQuest(row.id) then return end
     if mouseButton == "RightButton" then
       A.waypoint(Q.Target(row.id, row.status, state.focusZone))
     elseif IsControlKeyDown and IsControlKeyDown() then
@@ -962,6 +963,7 @@ function Window.SetWindowScale(value)
   local db = W.DB()
   db.windowScale = clamp(value, W.WINDOW_SCALE[1], W.WINDOW_SCALE[2])
   frame:SetScale(db.windowScale)
+  if ns.Compact then ns.Compact.ApplyScale(db.windowScale) end
   -- Keep the whole window on screen at the new scale.
   local maxWidth = number(UIParent:GetWidth(), MAX_WIDTH) / db.windowScale
   local maxHeight = number(UIParent:GetHeight(), MAX_HEIGHT) / db.windowScale
@@ -1031,12 +1033,21 @@ local function buildTitleBar(db)
     end)
   end
   W.CloseButton(frame, function() frame:Hide() end)
+  local minimize = W.Button(frame, "_", 24, function() ns.Compact.Minimize(frame, "full") end,
+    "Shrink to a flat bar. Click + on the bar to expand it again.", 20)
+  minimize.tipTitle = "Minimize"
+  minimize:SetPoint("TOPRIGHT", -36, -9)
+  Window.minimizeButton = minimize
   local settingsButton = W.Button(bar, "Settings", 64, function()
     if state.view == "settings" then goBack() else show("settings") end
   end, "Theme, text size, window, tree, lists, tooltips and map pins.")
   settingsButton:SetPoint("RIGHT", -6, 0)
+  local miniButton = W.Button(bar, "Mini", 44, function() ns.Compact.ShowMini() end,
+    "Switch to the mini window: turn-ins, quests in progress and pickups nearby in a small panel.")
+  miniButton.tipTitle = "Mini window"
+  miniButton:SetPoint("RIGHT", settingsButton, "LEFT", -4, 0)
   local larger = W.Button(bar, "A+", 28, function() Window.StepTextSize(1) end, "Larger text.")
-  larger:SetPoint("RIGHT", settingsButton, "LEFT", -10, 0)
+  larger:SetPoint("RIGHT", miniButton, "LEFT", -10, 0)
   local smaller = W.Button(bar, "A-", 28, function() Window.StepTextSize(-1) end, "Smaller text.")
   smaller:SetPoint("RIGHT", larger, "LEFT", -4, 0)
   toggles.grey = W.Button(bar, "Hide grey", 64, function()
@@ -1174,7 +1185,10 @@ local function build()
 
   layout()
 
-  frame:SetScript("OnShow", function() refresh(true) end)
+  frame:SetScript("OnShow", function()
+    if ns.Compact then ns.Compact.FullShown() end
+    refresh(true)
+  end)
   -- HookScript: the window border (a backdrop) also listens for size changes.
   frame:HookScript("OnSizeChanged", function()
     if frame:IsShown() then
@@ -1275,6 +1289,7 @@ local HELP = {
   "/qwr here - quests for the zone or dungeon you are in",
   "/qwr home - what to do now",
   "/qwr log - your quest log",
+  "/qwr mini - the mini window (the minimap button: Shift-click)",
   "/qwr settings - theme, text size, lists, tooltips and map pins",
   "/qwr reset - default window size, place, panel widths and tree zoom",
   "/qwr pins - why map or minimap pins are (not) showing",
@@ -1292,8 +1307,13 @@ local function open(view, fields)
   frame:Show() -- OnShow draws it
 end
 
-function Window.Toggle(command)
+--- Opens or closes Questwright. command: "" toggles whichever view was open
+--- last (full window, mini window or flat bar); "full" and "mini" open that
+--- view; anything else is a slash command. anchor: a frame whose top left
+--- corner the full window opens at (the flat bar it is expanded from).
+function Window.Toggle(command, anchor)
   if not frame then build() end
+  local Compact = ns.Compact
   command = command or ""
   local word = command:lower()
   if word == "help" then
@@ -1303,6 +1323,17 @@ function Window.Toggle(command)
   elseif word == "here" then
     local goal = currentGoal()
     if goal then open("goal", { goal = goal }) else goHere() end
+  elseif word == "mini" then
+    Compact.ShowMini()
+  elseif word == "full" then
+    Compact.HideAll()
+    local left, top = anchor and anchor:GetLeft(), anchor and anchor:GetTop()
+    if type(left) == "number" and type(top) == "number" then
+      frame:ClearAllPoints()
+      frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+      savePlace()
+    end
+    frame:Show()
   elseif word == "log" or word == "home" then
     open(word)
   elseif SETTINGS_WORDS[word] then
@@ -1314,19 +1345,30 @@ function Window.Toggle(command)
   elseif command ~= "" then
     frame:Show()
     searchBox:SetText(command)
-  elseif frame:IsShown() then
+  elseif frame:IsShown() or Compact.Shown() then
     frame:Hide()
-  else
+    Compact.HideAll()
+  elseif not Compact.Restore() then
     frame:Show()
   end
 end
 
--- One line on the very first login, so new players know how to open it.
+-- One line on the very first login, so new players know how to open it,
+-- and one line once after an update that adds something to find.
+local NEWS = "1.0.2"
 U.On("PLAYER_LOGIN", function()
   local db = W.DB()
-  if db.welcomed then return end
-  db.welcomed = true
-  U.Print("Type /qwr to open Questwright, /qwr help for commands. Alt-click a quest in your quest log to open it here.")
+  if not db.welcomed then
+    db.welcomed, db.news = true, NEWS
+    U.Print("Type /qwr or click the book on the minimap to open Questwright. /qwr mini opens a small window to keep up"
+      .. " while you play; /qwr help lists the commands. Alt-click a quest in your quest log to open it here.")
+    return
+  end
+  if db.news ~= NEWS then
+    db.news = NEWS
+    U.Print("New in " .. NEWS .. ": a minimap button, a mini window (/qwr mini or Shift-click the minimap button)"
+      .. " and a _ button that shrinks either window to a slim bar.")
+  end
 end)
 
 SLASH_QUESTWRIGHT1 = "/qwr"

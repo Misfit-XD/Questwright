@@ -2,7 +2,7 @@
 ## Title: Questwright
 ## Notes: Every quest and questline for your character: what to do next, where to go, why a quest is locked, and what it gives.
 ## Author: Misfit
-## Version: 1.0.1
+## Version: 1.0.2
 ## SavedVariables: QuestwrightDB
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: Questwright_OnAddonCompartmentClick
@@ -18,7 +18,9 @@ UI\Detail.lua
 UI\Tree.lua
 UI\Settings.lua
 UI\Window.lua
+UI\Compact.lua
 UI\Tooltips.lua
 UI\Pins.lua
 UI\Pins.xml
 UI\Minimap.lua
+UI\MinimapButton.lua

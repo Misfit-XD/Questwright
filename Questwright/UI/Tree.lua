@@ -236,6 +236,7 @@ local function nodeLeave(button)
 end
 
 local function nodeClick(button, mouseButton)
+  if mouseButton ~= "RightButton" and W.LinkQuest(button.id) then return end
   if mouseButton == "RightButton" then
     local target = Q.Target(button.id, button.status)
     if target then A.waypoint(target) end

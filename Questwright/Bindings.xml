@@ -2,4 +2,7 @@
   <Binding name="QUESTWRIGHT_TOGGLE" header="QUESTWRIGHT" category="ADDONS">
     Questwright_Toggle()
   </Binding>
+  <Binding name="QUESTWRIGHT_MINI" category="ADDONS">
+    Questwright_ToggleMini()
+  </Binding>
 </Bindings>

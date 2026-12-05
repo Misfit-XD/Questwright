@@ -8,7 +8,10 @@ INSTALL
     World of Warcraft\_forever_\Interface\AddOns\
 
 OPEN IT
-  /qwr            open or close the window (also: key binding, addon menu)
+  /qwr            open or close the window (also: key binding, addon menu,
+                  minimap button)
+  /qwr mini       open or close the mini window (also: key binding,
+                  Shift-click the minimap button)
   /qwr <text>     search quests, NPCs, items and places
   /qwr here       quests for the zone or dungeon you are in
   /qwr home       what to do now
@@ -18,6 +21,24 @@ OPEN IT
   /qwr pins       why map or minimap pins are (not) showing
   /qwr help       list these commands
   In the game's quest log: Alt-click a quest to open it in Questwright.
+
+MINIMAP BUTTON
+  Click: open or close Questwright. Shift-click: the mini window.
+  Right-click: settings. Drag to move it around the minimap. It can be
+  hidden in the settings, and button collectors such as Leatrix Plus can
+  gather it.
+
+MINI WINDOW AND BAR
+  The mini window is a small companion to keep open while you play: quests
+  ready to turn in, quests in progress with their next step, and quests to
+  pick up nearby. Click a section header to fold it; the window shrinks to
+  fit. Click a quest to open it in the full window; right-click for a
+  waypoint. Full switches to the full window.
+  The _ button on either window shrinks it to a slim bar with your turn-in
+  and in-progress counts and the next step. Click the bar for a waypoint;
+  + expands it again.
+  The mini window and the bar hide in combat and come back afterwards
+  (a setting).
 
 THE WINDOW
   Left     Zones, dungeons, raids, battlegrounds and class, profession and
@@ -40,6 +61,8 @@ THE WINDOW
            place to set a waypoint.
 
   Click a quest for details. Right-click: waypoint. Ctrl-click: tree.
+  Shift-click with the chat box open: put the quest in chat (a link for
+  quests in your log, the name otherwise).
   Quest levels are colored like the game: red, orange, yellow, green, grey.
   Experience is the game's own number for quests in your log, otherwise an
   estimate (~) from the Classic rule.
@@ -52,7 +75,9 @@ BUTTONS
   Hide done    hide finished quests and questlines (lit when on)
   Hide grey    hide quests far below your level (lit when on)
   A- A+        smaller or larger text
+  Mini         switch to the mini window
   Settings     all settings
+  _            shrink the window to a bar
   Drag the title or the edge of the window to move it; drag the bottom
   right corner to resize. Drag the edge of the browse list or the quest panel
   to make it wider or narrower (double-click the edge for the default).

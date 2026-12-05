@@ -870,12 +870,14 @@ local ok, err = pcall(function()
   load("UI/Tree.lua")
   load("UI/Settings.lua")
   load("UI/Window.lua")
+  load("UI/Compact.lua")
   load("UI/Tooltips.lua")
   load("UI/Pins.lua")
   Minimap = newWidget("Frame")
   Minimap:SetSize(140, 140)
   function Minimap:GetZoom() return 0 end
   load("UI/Minimap.lua")
+  load("UI/MinimapButton.lua")
   local Window, Tooltips, Pins = ns.Window, ns.Tooltips, ns.Pins
 
   local function rowsShown(list)
@@ -1268,6 +1270,177 @@ local ok, err = pcall(function()
   equal(db.detailWidth, nil, "reset forgets the quest panel width")
   SlashCmdList["QUESTWRIGHT"]("")
   check(not Window.Frame():IsShown(), "the slash command closes an open window")
+
+  -- Minimap button: shown by default; click opens and closes, Shift-click
+  -- opens the mini window, right-click the settings.
+  local Compact, MinimapButton = ns.Compact, ns.MinimapButton
+  MinimapButton.Update()
+  local mapButton = MinimapButton.Frame()
+  check(mapButton and mapButton:IsShown(), "the minimap button is shown by default")
+  mapButton:Fire("OnClick", "LeftButton")
+  check(Window.Frame():IsShown(), "clicking the minimap button opens the window")
+  mapButton:Fire("OnClick", "LeftButton")
+  check(not Window.Frame():IsShown(), "clicking it again closes the window")
+  mapButton:Fire("OnClick", "RightButton")
+  check(Window.Frame():IsShown() and Window.state.view == "settings", "right-click opens the settings")
+  local x, y = MinimapButton.Offset(0, 140)
+  check(math.abs(x - 80) < 0.01 and math.abs(y) < 0.01, "the minimap button sits just outside the minimap edge")
+  W.DB().settings.minimapButton = false
+  MinimapButton.Update()
+  check(not mapButton:IsShown(), "the setting hides the minimap button")
+  W.DB().settings.minimapButton = true
+  MinimapButton.Update()
+
+  -- With LibDBIcon loaded by another addon, the button is made through it.
+  local registered, iconHidden
+  local fakeIcon = {
+    IsRegistered = function(_, name) return registered == name end,
+    Register = function(_, name, object, settings) registered = name; iconHidden = settings.hide; fakeIconObject = object end,
+    Show = function() iconHidden = false end,
+    Hide = function() iconHidden = true end,
+    GetMinimapButton = function() return nil end,
+  }
+  local fakeBroker = {
+    objects = {},
+    GetDataObjectByName = function(self, name) return self.objects[name] end,
+    NewDataObject = function(self, name, object) self.objects[name] = object return object end,
+  }
+  LibStub = setmetatable({}, { __call = function(_, name)
+    return ({ ["LibDataBroker-1.1"] = fakeBroker, ["LibDBIcon-1.0"] = fakeIcon })[name]
+  end })
+  MinimapButton.Update()
+  check(registered == "Questwright" and MinimapButton.UsesLibrary(), "the minimap button registers with LibDBIcon when it is loaded")
+  check(not mapButton:IsShown(), "Questwright's own button is hidden when LibDBIcon draws it")
+  check(iconHidden == false and fakeIconObject.type == "launcher", "the LibDBIcon button is a shown launcher")
+  W.DB().settings.minimapButton = false
+  MinimapButton.Update()
+  check(iconHidden == true and W.DB().minimapIcon.hide == true, "the setting hides the LibDBIcon button")
+  W.DB().settings.minimapButton = true
+  MinimapButton.Update()
+  Window.Frame():Hide()
+  fakeIconObject.OnClick(nil, "LeftButton")
+  check(Window.Frame():IsShown(), "clicking the LibDBIcon button opens the window")
+  fakeIconObject.OnClick(nil, "LeftButton")
+  LibStub = nil
+
+  -- Mini window: replaces the full window, lists what to do, and reopens
+  -- next time.
+  local shiftDown = true
+  IsShiftKeyDown = function() return shiftDown end
+  mapButton:Fire("OnClick", "LeftButton")
+  shiftDown = false
+  local miniFrame = Compact.MiniFrame()
+  check(miniFrame:IsShown() and not Window.Frame():IsShown(), "Shift-click opens the mini window in place of the full window")
+  local miniRows = Compact.List().rows
+  check(#miniRows > 0 and (miniRows[1].kind == "section" or miniRows[1].kind == "note"), "the mini window lists sections")
+  local miniQuest
+  for _, row in ipairs(miniRows) do if row.kind == "quest" then miniQuest = row break end end
+  if miniQuest then
+    local miniButton = Compact.List():ButtonFor(miniQuest)
+    if miniButton then
+      miniButton:Fire("OnClick", "LeftButton")
+      check(Window.Frame():IsShown() and not miniFrame:IsShown() and Window.state.selected == miniQuest.id,
+        "clicking a quest in the mini window opens it in the full window")
+      SlashCmdList["QUESTWRIGHT"]("mini")
+    end
+  end
+  SlashCmdList["QUESTWRIGHT"]("")
+  check(not miniFrame:IsShown(), "the slash command closes the mini window")
+  SlashCmdList["QUESTWRIGHT"]("")
+  check(miniFrame:IsShown() and not Window.Frame():IsShown(), "the slash command reopens the mini window, the view open last")
+  miniFrame.buttons.full:Fire("OnClick", "LeftButton")
+  check(Window.Frame():IsShown() and not miniFrame:IsShown(), "Full switches back to the full window")
+
+  -- Flat bar: minimize the full window, expand it again.
+  local barFrame = Compact.BarFrame()
+  Window.minimizeButton:Fire("OnClick", "LeftButton")
+  check(barFrame:IsShown() and not Window.Frame():IsShown(), "minimizing the full window leaves the flat bar")
+  SlashCmdList["QUESTWRIGHT"]("")
+  check(not barFrame:IsShown(), "the slash command closes the flat bar")
+  SlashCmdList["QUESTWRIGHT"]("")
+  check(barFrame:IsShown(), "the slash command reopens the flat bar")
+  barFrame.buttons.expand:Fire("OnClick", "LeftButton")
+  check(Window.Frame():IsShown() and not barFrame:IsShown(), "+ expands the bar into the full window")
+  SlashCmdList["QUESTWRIGHT"]("mini")
+  miniFrame.buttons.minimize:Fire("OnClick", "LeftButton")
+  check(barFrame:IsShown() and not miniFrame:IsShown(), "the mini window minimizes to the flat bar")
+  barFrame.buttons.expand:Fire("OnClick", "LeftButton")
+  check(miniFrame:IsShown() and not barFrame:IsShown() and not Window.Frame():IsShown(),
+    "+ expands the bar back into the mini window")
+  SlashCmdList["QUESTWRIGHT"]("home")
+  check(Window.Frame():IsShown() and not miniFrame:IsShown(), "opening a view of the full window closes the mini window")
+  SlashCmdList["QUESTWRIGHT"]("")
+
+  -- Shift-click puts a quest into an open chat box: a link for quests in
+  -- the log, the plain name otherwise.
+  local chatText, chatOpen, linkFor = nil, true, nil
+  IsModifiedClick = function(action) return action == "CHATLINK" and shiftDown end
+  ChatEdit_GetActiveWindow = function() return chatOpen end
+  ChatEdit_InsertLink = function(text) chatText = text return true end
+  GetQuestLink = function(id) return linkFor == id and ("|cffffff00|Hquest:" .. id .. ":1|h[x]|h|r") or nil end
+  local W = ns.W
+  shiftDown = true
+  check(W.LinkQuest(783) and chatText == data.quests[783].n, "Shift-click puts a quest not in the log into chat by name")
+  linkFor = 783
+  check(W.LinkQuest(783) and chatText:find("|Hquest:783:", 1, true), "Shift-click puts a quest in the log into chat as a link")
+  chatOpen, chatText = false, nil
+  check(not W.LinkQuest(783) and chatText == nil, "without an open chat box Shift-click does nothing special")
+  shiftDown, chatOpen = false, true
+  check(not W.LinkQuest(783), "a plain click is not a chat link")
+  check(type(Questwright_ToggleMini) == "function" and BINDING_NAME_QUESTWRIGHT_MINI ~= nil, "the mini window has a key binding")
+
+  -- Folding sections of the mini window, and its height fitting the list.
+  SlashCmdList["QUESTWRIGHT"]("mini")
+  local miniList = Compact.List()
+  local sectionRow, before = nil, #miniList.rows
+  for _, row in ipairs(miniList.rows) do if row.kind == "section" and row.key then sectionRow = row break end end
+  check(sectionRow ~= nil, "the mini window shows its sections")
+  if sectionRow then
+    miniList:ButtonFor(sectionRow):Fire("OnClick", "LeftButton")
+    check(#miniList.rows < before and Compact.Saved().folded[sectionRow.key], "clicking a section folds it")
+    for _, row in ipairs(miniList.rows) do
+      if row.key == sectionRow.key then miniList:ButtonFor(row):Fire("OnClick", "LeftButton") break end
+    end
+    check(#miniList.rows == before and not Compact.Saved().folded[sectionRow.key], "clicking it again unfolds it")
+  end
+  check(miniFrame:GetHeight() <= 320, "the mini window is never taller than the height it was given")
+  local _, _, _, readyCount, activeCount = Compact.Rows()
+  check(type(readyCount) == "number" and type(activeCount) == "number", "the small views count quests ready and in progress")
+
+  -- Combat: the small views step aside and come back; a choice made during
+  -- the fight wins.
+  U.Fire("PLAYER_REGEN_DISABLED")
+  check(not miniFrame:IsShown() and Compact.HiddenForCombat(), "the mini window hides in combat")
+  U.Fire("PLAYER_REGEN_ENABLED")
+  check(miniFrame:IsShown(), "the mini window comes back after combat")
+  U.Fire("PLAYER_REGEN_DISABLED")
+  SlashCmdList["QUESTWRIGHT"]("")
+  check(miniFrame:IsShown() and not Compact.HiddenForCombat(), "opening Questwright during combat shows it at once")
+  SlashCmdList["QUESTWRIGHT"]("")
+  U.Fire("PLAYER_REGEN_ENABLED")
+  check(not miniFrame:IsShown(), "closing it during combat keeps it closed afterwards")
+  SlashCmdList["QUESTWRIGHT"]("mini")
+  W.DB().settings.hideInCombat = false
+  U.Fire("PLAYER_REGEN_DISABLED")
+  check(miniFrame:IsShown(), "with the setting off the mini window stays in combat")
+  U.Fire("PLAYER_REGEN_ENABLED")
+  W.DB().settings.hideInCombat = true
+  SlashCmdList["QUESTWRIGHT"]("")
+
+  -- One line about what is new, once, for players who used an older version.
+  W.DB().welcomed, W.DB().news = nil, nil
+  local printedBefore = #printed
+  U.Fire("PLAYER_LOGIN")
+  local said = table.concat(printed, " ", printedBefore + 1)
+  check(said:find("/qwr mini", 1, true) and not said:find("New in", 1, true), "the first login welcome mentions the mini window")
+  W.DB().news = nil
+  printedBefore = #printed
+  U.Fire("PLAYER_LOGIN")
+  said = table.concat(printed, " ", printedBefore + 1)
+  check(said:find("New in", 1, true) ~= nil, "an update says once what is new")
+  printedBefore = #printed
+  U.Fire("PLAYER_LOGIN")
+  check(not table.concat(printed, " ", printedBefore + 1):find("New in", 1, true), "and only once")
 end)
 check(ok, "window smoke test runs without errors: " .. tostring(err))
 

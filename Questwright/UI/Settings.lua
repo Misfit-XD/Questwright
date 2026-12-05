@@ -85,6 +85,14 @@ function Settings.Create(parent, actions)
   heading("Window")
   control("nav", W.Checkbox(content, "Show the browse list", function() return not db.navHidden end, actions.setNav,
     "Hide it for a wider middle. Also the Browse button at the top."))
+  control("minimapButton", W.Checkbox(content, "Minimap button", function() return W.Setting("minimapButton") end,
+    function(value)
+      db.settings.minimapButton = value
+      if ns.MinimapButton then ns.MinimapButton.Update() end
+    end, "Click: open or close. Shift-click: mini window. Right-click: settings. Drag it to move it."))
+  control("hideInCombat", W.Checkbox(content, "Hide the mini window and bar in combat",
+    function() return W.Setting("hideInCombat") end, function(value) db.settings.hideInCombat = value end,
+    "They come back when the fight ends. Opening one during a fight still shows it."))
   local resets = W.Choice(content, {
     { "panels", "Reset panel widths", "Back to the default widths of the browse list and the quest panel." },
     { "window", "Reset window", "Default size, place, panel widths and tree zoom." },
