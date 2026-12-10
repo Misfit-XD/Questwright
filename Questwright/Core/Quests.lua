@@ -66,13 +66,17 @@ local function forViewer()
   local key = State.Player().key or "?"
   if viewerCache.key ~= key then
     Q.ApplyFaction(State.Player().faction)
-    viewerCache = { key = key, followers = {}, steps = {}, layouts = {}, blobs = {}, visible = {} }
+    viewerCache = { key = key, followers = {}, steps = {}, layouts = {}, blobs = {}, visible = {},
+      sources = {}, enders = {}, itemSpawns = {} }
   end
   return viewerCache
 end
 
 local statusCache = { version = -1 }
+-- Status depends on the faction's version of the data, so the viewer is
+-- settled first.
 local function forState()
+  forViewer()
   if statusCache.version ~= State.version then
     statusCache = { version = State.version, status = {}, reason = {}, xp = {}, goals = {} }
   end
@@ -177,12 +181,29 @@ end
 -- Status
 --------------------------------------------------------------------------------
 
+-- An "all" entry is met when it is done or, unless it is listed as strict
+-- (sx), when one of the quests it excludes was done instead.
+local function groupEntryMet(quest, pre)
+  if State.IsCompleted(pre) then return true end
+  for _, strict in ipairs(quest.sx or EMPTY) do
+    if strict == pre then return false end
+  end
+  local other = data.quests[pre]
+  for _, alternative in ipairs(other and other.ex or EMPTY) do
+    if State.IsCompleted(alternative) then return true end
+  end
+  return false
+end
+
 -- Calls onMissing(pre) for each prerequisite not met: every "all" entry not
--- done, the "any" group when none of it is done, and a parent that is
--- neither in the log nor done. Stops when onMissing returns true.
+-- met, the "any" group when none of it is done, and a parent that is
+-- neither in the log nor done. As in the game's data, a quest with an "any"
+-- group ignores its "all" group. Stops when onMissing returns true.
 local function eachMissing(quest, onMissing)
-  for _, pre in ipairs(quest.all or EMPTY) do
-    if not State.IsCompleted(pre) and onMissing(pre) then return true end
+  if not quest.any then
+    for _, pre in ipairs(quest.all or EMPTY) do
+      if not groupEntryMet(quest, pre) and onMissing(pre) then return true end
+    end
   end
   if quest.any then
     local satisfied = false
@@ -225,8 +246,16 @@ local function computeStatus(id)
     if takenOrDone(other) then return "blocked", { "chose", other } end
   end
   if quest.bc and takenOrDone(quest.bc) then return "blocked", { "skipped", quest.bc } end
+  -- The next quest of a chain, once taken or done, closes this one.
+  if quest.nx and takenOrDone(quest.nx) then return "blocked", { "skipped", quest.nx } end
   if quest.par and State.IsCompleted(quest.par) and not State.InLog(quest.par) then
     return "blocked", { "parentDone", quest.par }
+  end
+  if quest.uc and State.IsCompleted(quest.uc) then return "blocked", { "until", quest.uc } end
+  if quest.dq and State.InLog(quest.dq) then return "blocked", { "disabled", quest.dq } end
+  if quest.rs then
+    local known = State.api.knowsSpell and State.api.knowsSpell(math.abs(quest.rs))
+    if known ~= nil and known ~= (quest.rs > 0) then return "blocked", { quest.rs > 0 and "spell" or "spellKnown" } end
   end
   local level = State.Level()
   if quest.ml and level > quest.ml then return "blocked", { "maxLevel", quest.ml } end
@@ -235,6 +264,7 @@ local function computeStatus(id)
     if value and value >= quest.xr[2] then return "blocked", { "repHigh", quest.xr[1], quest.xr[2] } end
   end
   if eachMissing(quest, stop) then return "locked", { "quests" } end
+  if quest.sw and not takenOrDone(quest.sw) then return "locked", { "startsWith", quest.sw } end
   if quest.sk then
     local rank = State.Skill(quest.sk[1])
     if rank and rank < quest.sk[2] then return "skill", { "skill", quest.sk[1], quest.sk[2], rank } end
@@ -302,6 +332,16 @@ function Q.ReasonText(id)
     return "Leads to " .. data.quests[reason[2]].n .. ", which you already have."
   elseif kind == "parentDone" then
     return "Only while " .. data.quests[reason[2]].n .. " is in your log."
+  elseif kind == "until" then
+    return "Closed once " .. data.quests[reason[2]].n .. " is done."
+  elseif kind == "disabled" then
+    return "Not offered while " .. data.quests[reason[2]].n .. " is in your log."
+  elseif kind == "spell" then
+    return "Needs a spell you have not learned."
+  elseif kind == "spellKnown" then
+    return "Only for characters who have not learned its spell yet."
+  elseif kind == "startsWith" then
+    return "Offered once you take " .. data.quests[reason[2]].n .. "."
   elseif kind == "maxLevel" then
     return ("Only up to level %d."):format(reason[2])
   elseif kind == "repHigh" then
@@ -460,8 +500,15 @@ function Q.Spawns(kind, id)
   local thing = entity(kind, id)
   if not thing then return EMPTY end
   if kind == "item" then
-    thing._sp = thing._sp or itemSpawns(thing)
-    return thing._sp
+    -- Drop spawns follow the faction's version of the data, so they are
+    -- kept per viewer.
+    local cache = forViewer().itemSpawns
+    local spawns = cache[id]
+    if not spawns then
+      spawns = itemSpawns(thing)
+      cache[id] = spawns
+    end
+    return spawns
   end
   return thing.sp or EMPTY
 end
@@ -487,11 +534,10 @@ local function makeSource(kind, id)
   return source
 end
 
-local sourceCache, enderCache = {}, {}
-
 --- Every way to pick a quest up: NPCs, objects found in the world and items
 --- that drop. Shared; do not change.
 function Q.Sources(id)
+  local sourceCache = forViewer().sources
   local list = sourceCache[id]
   if list then return list end
   list = {}
@@ -505,6 +551,7 @@ end
 
 --- Where a quest is turned in (the first NPC or object), or nil.
 function Q.Ender(id)
+  local enderCache = forViewer().enders
   local ender = enderCache[id]
   if ender ~= nil then return ender or nil end
   local quest = data.quests[id]
@@ -992,21 +1039,23 @@ end
 
 Q.MAX_LEVEL = 60
 
---- Experience by the Classic rule: full up to five levels above the quest,
---- then 80, 60, 40, 20 and 10 percent. Nil when unknown or at the cap.
+--- Experience by the Forever rule: full reward up to five levels above the
+--- quest's experience level, then 80, 60 and 50 percent at most. The full
+--- reward is the recorded value; a reduced one is rounded the way the game
+--- rounds it: to 5 up to 100, to 10 up to 500, to 25 up to 1000 and to 50
+--- above. Nil when unknown or at the cap.
 function Q.ExpectedXP(id, level)
   local quest = data.quests[id]
   if not (quest and quest.xp) then return nil end
   level = level or State.Level()
   if level >= Q.MAX_LEVEL then return nil end
-  local diff = level - (quest.l or level)
-  local factor = 1
-  if diff >= 10 then factor = 0.1
-  elseif diff == 9 then factor = 0.2
-  elseif diff == 8 then factor = 0.4
-  elseif diff == 7 then factor = 0.6
-  elseif diff == 6 then factor = 0.8 end
-  return math.floor(quest.xp * factor / 5 + 0.5) * 5
+  local factor = 2 * ((quest.xl or quest.l or level) - level) + 20
+  if factor >= 10 then return quest.xp end
+  local xp = quest.xp * math.max(5, factor) / 10
+  if xp <= 100 then return 5 * math.floor((xp + 2) / 5)
+  elseif xp <= 500 then return 10 * math.floor((xp + 5) / 10)
+  elseif xp <= 1000 then return 25 * math.floor((xp + 12) / 25) end
+  return 50 * math.floor((xp + 25) / 50)
 end
 
 --- Experience for this character: the game's own number while the quest
@@ -1025,10 +1074,39 @@ function Q.XP(id, status)
   return xp, exact
 end
 
---- "1,350 XP", or "~1,350 XP" for an estimate.
-function Q.XPText(xp, exact)
+--- "1,350 XP". The computed value follows the game's own rule, so it is
+--- shown the same way as the number the quest log reports.
+function Q.XPText(xp)
   if not xp then return "" end
-  return (exact and "" or "~") .. U.FormatNumber(xp) .. " XP"
+  return U.FormatNumber(xp) .. " XP"
+end
+
+--- Experience of a questline for this character: what its open steps still
+--- give, and what all its steps give together. Steps the character cannot
+--- take are left out of both.
+function Q.ChainXP(ids, statusOf)
+  local left, total = 0, 0
+  for _, id in ipairs(ids) do
+    local status = statusOf and statusOf(id) or Q.Status(id)
+    if status ~= "blocked" then
+      -- A done step counts its full reward, not what it would give now.
+      local xp = data.quests[id].xp
+      if status ~= "done" then xp = Q.XP(id, status) end
+      if xp then
+        total = total + xp
+        if status ~= "done" then left = left + xp end
+      end
+    end
+  end
+  return left, total
+end
+
+--- "2,100 of 3,400 XP left", "3,400 XP" when nothing is done yet, or "".
+function Q.ChainXPText(left, total)
+  if not total or total <= 0 then return "" end
+  if left >= total then return Q.XPText(total) end
+  if left <= 0 then return Q.XPText(total) .. " earned" end
+  return U.FormatNumber(left) .. " of " .. Q.XPText(total) .. " left"
 end
 
 --- Rewards: { live, xp, exact, money, items = { {id, name, icon, quality,
@@ -1227,7 +1305,7 @@ function Q.ChainRows(options)
   local multi, singles, hidden = {}, {}, 0
   for chainIndex, chain in ipairs(data.chains) do
     if wanted[chainIndex] then
-      local shown, done, rank, xpLeft, xpExact = {}, 0, 5, 0, true
+      local shown, done, rank, xpLeft, xpTotal = {}, 0, 5, 0, 0
       local part = Q.GoalPart(goal, chainIndex)
       for step, id in ipairs(Q.ChainSteps(chainIndex).list) do
         if (not part or part[id]) and not (seasonal(goal) and Q.OutOfSeason(id)) then
@@ -1237,14 +1315,18 @@ function Q.ChainRows(options)
           if status == "done" then
             done = done + 1
           elseif xp and status ~= "blocked" then
-            xpLeft, xpExact = xpLeft + xp, xpExact and exact
+            xpLeft = xpLeft + xp
+          end
+          if status ~= "blocked" then
+            local full = status == "done" and data.quests[id].xp or xp
+            if full then xpTotal = xpTotal + full end
           end
           if RANK[status] < rank then rank = RANK[status] end
         end
       end
       if #shown > 0 then
         local entry = { index = chainIndex, chain = chain, shown = shown, done = done, rank = rank,
-          partial = part ~= nil, xpLeft = xpLeft, xpExact = xpExact }
+          partial = part ~= nil, xpLeft = xpLeft, xpTotal = xpTotal }
         local grey = options.hideGrey and rank >= 3 and Q.Difficulty(data.quests[shown[#shown].id].l, level) == "trivial"
         if (options.hideDone and done == #shown) or grey then
           hidden = hidden + #shown
@@ -1280,7 +1362,7 @@ function Q.ChainRows(options)
     local key = entry.chain.q[1]
     rows[#rows + 1] = { kind = "header", chain = entry.index, key = key, collapsed = collapsed[key] and true or false,
       text = entry.chain.n, done = entry.done, total = #entry.shown, partial = entry.partial or nil,
-      xpLeft = entry.xpLeft > 0 and entry.xpLeft or nil, exact = entry.xpExact }
+      xpLeft = entry.xpLeft, xpTotal = entry.xpTotal > 0 and entry.xpTotal or nil }
     for _, item in ipairs(entry.shown) do
       if collapsed[key] then ids[#ids + 1] = item.id else questRow(item, true, entry.index) end
     end

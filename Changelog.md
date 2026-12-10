@@ -4,6 +4,39 @@ All notable changes to Questwright, newest first.
 
 Version numbers: a feature release raises the third number (1.0.2, 1.0.3). A release with only bug fixes adds a fourth number to the release it fixes (1.0.2.01, 1.0.2.02).
 
+## 1.0.3 (2026-12-09)
+
+**New: exact experience.** Quest experience now follows Forever's own rule: full experience up to five levels above the quest, then 80, 60 and 50 percent, never less than half. The numbers are no longer marked as estimates with "~". Low-level quests used to show far too little experience.
+
+**New: questline totals.** Questline headers, the quest panel and the tree show how much experience the questline gives in total and how much is left, for example "2,100 of 3,400 XP left".
+
+**New: every reward at a glance.** When a quest has more than three rewards, the row shows a "+N" box. Hover it to see all the rewards.
+
+**Fixes: dungeons and zones**
+- Dungeon level ranges now match the game's, for example Ruins of Lordaeron 15-22 and Ragefire Chasm 13-18. Raids and battlegrounds are fixed too.
+- Zone level ranges are now correct, for example Mulgore 1-10. Capital cities no longer show a range.
+- Several dungeon entrances pointed to the wrong place or nowhere. These now lead to the right door: Razorfen Kraul, Razorfen Downs, Naxxramas, Alterac Valley, Wailing Caverns, Zul'Gurub, Dire Maul, Gnomeregan and others.
+- A few NPCs no longer appear in a zone called "Existing fail-safe".
+
+**Fixes: which quests you can take**
+- A quest that needs two quests that exclude each other no longer stays locked for good. One example is The Ruins of Kel'Theril.
+- A quest closes once you take or finish the next quest in its chain.
+- Quests are now hidden when the game does not offer them: after a certain quest is done, while another quest is in your log, before a quest that opens them, or once you have learned a spell.
+- Quests the game marks done when you turn in another one are now picked up right away.
+- Quests with nothing to do but talk to someone or deliver something now show as ready to turn in.
+- Quest givers, turn-ins and the next quest of a chain no longer show the other faction's version.
+
+**Fixes: errors and windows**
+- Hovering NPCs inside dungeons and during combat no longer causes Lua errors.
+- Opening a quest's zone on the world map is skipped during combat, where it could cause blocked-action errors.
+- The mini window and bar now use your text size and theme even when opened before the full window.
+- Reset window no longer puts the window partly off screen.
+- The quest panel no longer goes blank after an objective finishes while scrolled down.
+- "Full" in the mini window opens the full window in the mini window's place.
+- Map pins no longer flicker every few seconds while you move with the map open.
+- An old search no longer stays in the search box when the window opens again.
+- Smaller fixes: no empty "Requirements" heading, lines without a place no longer look clickable, and the Browse button keeps its setting in step.
+
 ## 1.0.2.01 (2026-12-04)
 
 **Fixes**

@@ -79,10 +79,11 @@ function A.map(id)
     map = zone and zone.map
   end
   if not map then return end
-  local open = U.Global("OpenWorldMap")
-  if open then
-    pcall(open, map)
-  elseif WorldMapFrame then
+  -- Changing the world map in combat taints it for the rest of the session.
+  if InCombatLockdown and InCombatLockdown() then return end
+  local mapApi = U.Global("C_Map")
+  local open = (mapApi and mapApi.OpenWorldMap) or U.Global("OpenWorldMap")
+  if not (open and pcall(open, map)) and WorldMapFrame then
     if not WorldMapFrame:IsShown() and ToggleWorldMap then pcall(ToggleWorldMap) end
     if WorldMapFrame.SetMapID then pcall(WorldMapFrame.SetMapID, WorldMapFrame, map) end
   end
@@ -189,7 +190,7 @@ end
 --------------------------------------------------------------------------------
 
 local iconCache = {}
--- Up to three reward items with icons, worked out once per quest.
+-- Reward items with icons, worked out once per quest. A row shows three.
 local function rewardIcons(id)
   local icons = iconCache[id]
   if icons and icons.version == State.version then return icons end
@@ -210,10 +211,31 @@ local function rewardIcons(id)
   return icons
 end
 
+local ROW_ICONS = 3
+
+-- Places the reward icons left of anchor. With more rewards than slots, the
+-- last slot becomes "+N", and hovering it lists them all.
 local function placeIcons(button, icons, anchor)
   button.icons = button.icons or {}
-  local shown = math.min(#icons, 3)
+  local overflow = #icons > ROW_ICONS
+  local shown = overflow and ROW_ICONS - 1 or #icons
   local leftmost
+  if overflow then
+    local more = button.moreIcon
+    if not more then
+      more = W.MoreRewards(button, metrics.icon)
+      more.onClick = function(_, mouseButton) if button:GetScript("OnClick") then button:GetScript("OnClick")(button, mouseButton) end end
+      button.moreIcon = more
+    end
+    more:SetRewards(icons, #icons - shown)
+    more:SetSize(metrics.icon, metrics.icon)
+    more:ClearAllPoints()
+    more:SetPoint("RIGHT", anchor, "LEFT", -8, 0)
+    more:Show()
+    leftmost = more
+  elseif button.moreIcon then
+    button.moreIcon:Hide()
+  end
   for index = shown, 1, -1 do
     local icon = button.icons[index]
     if not icon then
@@ -312,7 +334,7 @@ local function drawRow(button, row, index)
     local quest = data.quests[row.id]
     if row.xp then
       local color = (row.status == "done" or row.status == "blocked") and W.T.faint or W.T.xp
-      xp = U.Color(color, Q.XPText(row.xp, row.exact))
+      xp = U.Color(color, Q.XPText(row.xp))
     end
     if not row.right then row.right = Q.PlaceText(row.id, row.status, state.focusZone) end
     right = row.right
@@ -346,7 +368,7 @@ local function drawRow(button, row, index)
       indent = 28
     end
     local parts = {}
-    if row.xpLeft then parts[#parts + 1] = U.Color(W.T.xp, Q.XPText(row.xpLeft, row.exact) .. " left") end
+    if row.xpTotal then parts[#parts + 1] = U.Color(W.T.xp, Q.ChainXPText(row.xpLeft or 0, row.xpTotal)) end
     if row.partial then parts[#parts + 1] = U.Color(W.T.faint, "part") end
     if row.total then parts[#parts + 1] = row.done .. "/" .. row.total end
     if #parts > 0 then right = table.concat(parts, "   ") end
@@ -985,6 +1007,7 @@ local function toggleNav()
   local db = W.DB()
   db.navHidden = not db.navHidden or nil
   layout()
+  if settingsView:IsShown() then settingsView:Update() end
 end
 
 local function paintTitle()
@@ -1026,7 +1049,12 @@ local function resetWindow()
   db.navWidth, db.detailWidth, db.navHidden = nil, nil, nil
   frame:ClearAllPoints()
   frame:SetPoint("CENTER")
-  frame:SetSize(DEFAULT_WIDTH, DEFAULT_HEIGHT)
+  -- The default size, but never more than most of the screen, as on first open.
+  local screenWidth, screenHeight = screen()
+  frame:SetSize(math.max(Window.MinWidth(), math.min(DEFAULT_WIDTH, screenWidth * 0.85)),
+    math.max(MIN_HEIGHT, math.min(DEFAULT_HEIGHT, screenHeight * 0.8)))
+  Window.UpdateResizeBounds()
+  Window.FitToScreen()
   layout()
 end
 
@@ -1179,8 +1207,7 @@ end
 
 local function build()
   local db = W.DB()
-  W.ApplyFonts()
-  W.ApplyTheme(db.theme)
+  W.EnsureStyle()
   measureRows()
   frame = CreateFrame("Frame", "QuestwrightFrame", UIParent)
   frame:SetScale(db.windowScale)
@@ -1337,6 +1364,11 @@ local SETTINGS_WORDS = { settings = true, options = true, config = true, setup =
 --- Opens the window on a view, drawing it once.
 local function open(view, fields)
   if frame:IsShown() then return show(view, fields) end
+  if view ~= "search" and state.query ~= "" and searchBox then
+    cancelSearch()
+    state.query = ""
+    searchBox:SetText("")
+  end
   state.view = view
   for key, value in pairs(fields or EMPTY) do state[key] = value end
   frame:Show() -- OnShow draws it
@@ -1361,8 +1393,8 @@ function Window.Toggle(command, anchor)
   elseif word == "mini" then
     Compact.ShowMini()
   elseif word == "full" then
-    Compact.HideAll()
     local left, top = anchor and anchor:GetLeft(), anchor and anchor:GetTop()
+    Compact.HideAll()
     if type(left) == "number" and type(top) == "number" then
       frame:ClearAllPoints()
       frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
@@ -1401,7 +1433,7 @@ U.On("UI_SCALE_CHANGED", screenChanged)
 
 -- One line on the very first login, so new players know how to open it,
 -- and one line once after an update that adds something to find.
-local NEWS = "1.0.2"
+local NEWS = "1.0.3"
 U.On("PLAYER_LOGIN", function()
   local db = W.DB()
   if not db.welcomed then
@@ -1412,8 +1444,8 @@ U.On("PLAYER_LOGIN", function()
   end
   if db.news ~= NEWS then
     db.news = NEWS
-    U.Print("New in " .. NEWS .. ": a minimap button, a mini window (/qwr mini or Shift-click the minimap button)"
-      .. " and a _ button that shrinks either window to a slim bar.")
+    U.Print("New in " .. NEWS .. ": exact quest experience with questline totals, every reward on hover,"
+      .. " and corrected dungeon and zone levels and dungeon entrances.")
   end
 end)
 

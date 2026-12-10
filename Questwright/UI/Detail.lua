@@ -54,8 +54,10 @@ local function waypointTip(target)
   end
 end
 
+-- Nil without a target, so a line with no known place is not drawn as a link.
 local function setWaypoint(target)
-  return function() if target then A.waypoint(target) end end
+  if not target then return nil end
+  return function() A.waypoint(target) end
 end
 
 local function questLink(doc, id, prefix, indent)
@@ -165,7 +167,10 @@ local function addRequirements(doc, id)
   for _, other in ipairs(quest.all or EMPTY) do pre[#pre + 1] = { other, "all" } end
   for _, other in ipairs(quest.any or EMPTY) do pre[#pre + 1] = { other, #quest.any > 1 and "any" or "all" } end
   if quest.par then pre[#pre + 1] = { quest.par, "parent" } end
-  if #lines == 0 and #pre == 0 and not quest.ex and not quest.bc then return end
+  local anything = #lines > 0
+  for _, entry in ipairs(pre) do anything = anything or Q.IsVisible(entry[1]) end
+  for _, other in ipairs(quest.ex or EMPTY) do anything = anything or Q.IsVisible(other) end
+  if not anything then return end
   doc:Heading("Requirements")
   for _, line in ipairs(lines) do doc:Text(line, W.F.body, 6) end
   local anyShown = false
@@ -192,7 +197,7 @@ local function addRewards(doc, id)
   if not (rewards.xp or rewards.money or hasItems or #rewards.reputation > 0) then return end
   doc:Heading("Rewards")
   local top = {}
-  if rewards.xp then top[#top + 1] = U.Color(W.T.xp, Q.XPText(rewards.xp, rewards.exact)) end
+  if rewards.xp then top[#top + 1] = U.Color(W.T.xp, Q.XPText(rewards.xp)) end
   if rewards.money then top[#top + 1] = W.Money(rewards.money) end
   if #top > 0 then doc:Text(table.concat(top, "    "), W.F.body, 6) end
   local icons = {}
@@ -226,19 +231,15 @@ local function addChain(doc, id)
   doc:Heading("Questline")
   if chainIndex then
     local chain = data.chains[chainIndex]
-    local done, xpLeft, exact = 0, 0, true
+    local done = 0
     local steps = Q.ChainSteps(chainIndex).list
     for _, other in ipairs(steps) do
-      local status = Q.Status(other)
-      if status == "done" then done = done + 1
-      elseif status ~= "blocked" then
-        local xp, isExact = Q.XP(other, status)
-        if xp then xpLeft, exact = xpLeft + xp, exact and isExact end
-      end
+      if Q.Status(other) == "done" then done = done + 1 end
     end
+    local xpLeft, xpTotal = Q.ChainXP(steps)
     local summary = step and ("Step %d of %d - %d done"):format(step, total, done)
       or ("%d steps - %d done"):format(total, done)
-    if xpLeft > 0 then summary = summary .. "  " .. U.Color(W.T.xp, Q.XPText(xpLeft, exact) .. " left") end
+    if xpTotal > 0 then summary = summary .. "  " .. U.Color(W.T.xp, Q.ChainXPText(xpLeft, xpTotal)) end
     doc:Link(U.Color(W.T.gold, chain.n) .. "\n" .. U.Color(W.T.dim, summary), function() A.tree(chainIndex, id) end,
       function() return chain.n, { { "Click: show the whole questline as a tree", 0.31, 0.76, 0.97 } } end)
     local first = math.max(1, math.min((step or 1) - math.floor(CHAIN_WINDOW / 2), #steps - CHAIN_WINDOW + 1))

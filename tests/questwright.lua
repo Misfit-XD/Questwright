@@ -126,6 +126,15 @@ do
   for _, goal in ipairs(data.goals) do
     for _, index in ipairs(goal.chains) do check(data.chains[index], goal.n .. " chain " .. index .. " exists") end
   end
+  -- Instances show the game's recommended levels, not the levels of their quests.
+  local instanceLevels = {}
+  for _, goal in ipairs(data.goals) do
+    if goal.kind ~= "zone" and goal.kind ~= "category" then instanceLevels[goal.n] = goal.lo .. "-" .. goal.hi end
+  end
+  equal(instanceLevels["Ruins of Lordaeron"], "15-22", "Ruins of Lordaeron level range")
+  equal(instanceLevels["Ragefire Chasm"], "13-18", "Ragefire Chasm level range")
+  equal(instanceLevels["Scarlet Monastery"], "30-46", "Scarlet Monastery spans all its wings")
+  equal(instanceLevels["Warsong Gulch"], "10-60", "Warsong Gulch level range")
   local points, bad = 0, 0
   for _, npc in pairs(data.npcs) do
     for _, spawn in ipairs(npc.sp or {}) do
@@ -195,6 +204,14 @@ do
   update()
   State.TurnedIn(hogger)
   equal(Q.Status(hogger), "done", "QUEST_TURNED_IN marks the quest done at once")
+  -- The game flags a hidden quest done with the turn-in; the log read that
+  -- follows picks it up even though the log itself looks the same.
+  player.log[hogger] = nil
+  player.done[99999901] = true
+  State.RefreshLog()
+  check(State.IsCompleted(99999901), "the completed list is read again after a turn-in")
+  check(State.IsCompleted(hogger), "the turned-in quest stays done while the list lags behind")
+  player.done[99999901] = nil
 
   -- Objective progress alone does not throw the caches away.
   reset(10)
@@ -667,12 +684,87 @@ do
   check(Q.ForNPC(dughan).starts and Q.ForNPC(dughan).ends, "Marshal Dughan starts and ends quests")
 end
 
+-- Prerequisites met by an alternative, and the next quest of a chain ---------
+do
+  -- The Ruins of Kel'Theril needs To Winterspring! and Starfall, but those two
+  -- exclude each other: either one is enough.
+  reset(56)
+  player.done[5249] = true
+  update()
+  equal(Q.Status(5250), "blocked", "Starfall is closed after To Winterspring!")
+  equal(Q.Status(5244), "available", "a prerequisite counts as met when its alternative was done")
+  reset(56)
+  equal(Q.Status(5244), "locked", "with neither done the quest stays locked")
+  -- A strict entry (sx) needs the quest itself.
+  data.quests[5244].sx = { 5250 }
+  player.done[5249] = true
+  update()
+  Q.Reset()
+  equal(Q.Status(5244), "locked", "a strict prerequisite is not met by its alternative")
+  data.quests[5244].sx = nil
+  -- Once the next quest of a chain is taken, this one is closed.
+  local first, second
+  for id, quest in pairs(data.quests) do
+    if quest.nx and quest.f ~= "H" and not quest.c and not quest.ra and not quest.all and not quest.any
+      and not quest.par and not quest.ex and not quest.r then first, second = id, quest.nx break end
+  end
+  if first then
+    reset(60)
+    player.log[second] = false
+    update()
+    equal(Q.Status(first), "blocked", "the next quest in the log closes this one")
+  end
+end
+
+-- Quests closed by other quests or by spells ---------------------------------
+do
+  local function plain(quest)
+    return quest.f ~= "H" and not quest.c and not quest.ra and not quest.ml
+  end
+  local untilId, disabledId, spellId
+  for id, quest in pairs(data.quests) do
+    if plain(quest) and not quest.dq and not quest.rs and quest.uc then untilId = untilId or id end
+    if plain(quest) and not quest.uc and not quest.rs and quest.dq then disabledId = disabledId or id end
+    if plain(quest) and not quest.uc and not quest.dq and quest.rs and quest.rs < 0 then spellId = spellId or id end
+  end
+  check(untilId and disabledId and spellId, "the data has until, disabled-by and spell rules")
+  reset(60)
+  player.done[data.quests[untilId].uc] = true
+  update()
+  equal(Q.Status(untilId), "blocked", "a quest closes once its until-quest is done")
+  reset(60)
+  player.log[data.quests[disabledId].dq] = false
+  update()
+  equal(Q.Status(disabledId), "blocked", "a quest is paused while its disabling quest is in the log")
+  local knows = State.api.knowsSpell
+  State.api.knowsSpell = function() return true end
+  reset(60)
+  equal(Q.Status(spellId), "blocked", "a quest for characters without a spell closes once it is learned")
+  State.api.knowsSpell = function() return nil end
+  reset(60)
+  check(Q.Status(spellId) ~= "blocked", "an unknown spell answer never blocks")
+  State.api.knowsSpell = knows
+end
+
 -- Experience and rewards ---------------------------------------------------
 do
   reset(10)
   local xp, exact = Q.XP(hogger)
-  check(xp and xp > 0 and not exact, "estimated experience")
-  equal(Q.XPText(1350, false), "~1,350 XP", "estimate text")
+  check(xp and xp > 0 and not exact, "computed experience")
+  equal(Q.XPText(1350), "1,350 XP", "experience text has no estimate mark")
+  -- Hogger: level 11, 880 experience. Forever keeps at least half the reward.
+  equal(Q.ExpectedXP(hogger, 16), 880, "full reward up to five levels above")
+  equal(Q.ExpectedXP(hogger, 17), 700, "80 percent six levels above, rounded to 25")
+  equal(Q.ExpectedXP(hogger, 18), 525, "60 percent seven levels above")
+  equal(Q.ExpectedXP(hogger, 19), 440, "50 percent eight levels above, rounded to 10")
+  equal(Q.ExpectedXP(hogger, 40), 440, "never below half the reward")
+  local scaled
+  for id, quest in pairs(data.quests) do
+    if quest.xl and quest.l and quest.xl > quest.l + 1 then scaled = id break end
+  end
+  check(scaled, "some quest scales experience by a level other than its own")
+  local sq = data.quests[scaled]
+  equal(Q.ExpectedXP(scaled, sq.xl + 5), sq.xp, "the experience level, not the quest level, sets the reward")
   player.log[hogger] = false
   player.rewards[hogger] = { xp = 999, money = 500, items = {}, choices = {} }
   update()
@@ -997,6 +1089,26 @@ local ok, err = pcall(function()
   check(hideDoneBox.mark.shown, "and ticks the box")
   hideDoneBox:Fire("OnClick")
   check(not ns.W.Setting("hideDone"), "clicking again turns it off")
+
+  -- Secret values: a hidden GUID is never touched.
+  local secret = "Creature-0-0-0-0-299-0000000000"
+  _G.issecretvalue = function(value) return value == secret end
+  check(ns.Tooltips.NPCFromGUID(secret) == nil, "a secret GUID is never matched")
+  equal(ns.Tooltips.NPCFromGUID("Creature-0-1-2-3-299-0000ABCDEF"), 299, "a plain GUID still gives the NPC id")
+  _G.issecretvalue = nil
+
+  -- More rewards than a row shows: a "+N" slot whose tooltip lists them all.
+  local many
+  for id, quest in pairs(data.quests) do if quest.rw and #quest.rw > 3 then many = id break end end
+  check(many, "some quest has more than three rewards")
+  local rewards = {}
+  for _, itemId in ipairs(data.quests[many].rw) do rewards[#rewards + 1] = { id = itemId, note = "Quest reward" } end
+  local more = ns.W.MoreRewards(UIParent, 16)
+  more:SetRewards(rewards, #rewards - 2)
+  equal(more.count:GetText(), "+" .. (#rewards - 2), "the slot counts the rewards it hides")
+  GameTooltip.lines = {}
+  more:GetScript("OnEnter")(more)
+  equal(#GameTooltip.lines, 1 + #rewards + 1, "hovering lists every reward")
   check(not hideDoneBox.mark.shown, "and clears the box")
   check(type(QuestwrightDB) == "table" and type(QuestwrightDB.settings) == "table", "settings are saved")
 

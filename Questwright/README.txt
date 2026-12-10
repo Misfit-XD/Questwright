@@ -64,8 +64,10 @@ THE WINDOW
   Shift-click with the chat box open: put the quest in chat (a link for
   quests in your log, the name otherwise).
   Quest levels are colored like the game: red, orange, yellow, green, grey.
-  Experience is the game's own number for quests in your log, otherwise an
-  estimate (~) from the Classic rule.
+  Experience is the game's own number for quests in your log, otherwise
+  worked out by Forever's rule (full up to five levels above the quest, then
+  80, 60 and 50 percent). Questline headers show the total and what is left.
+  A row with more than three rewards shows "+N": hover it to see them all.
 
 BUTTONS
   Browse       show or hide the browse list on the left

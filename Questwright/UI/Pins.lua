@@ -202,6 +202,14 @@ function Pins.Refresh()
     waitingForCombat = true
     return
   end
+  -- Nothing changed for the map on screen: keep the pins (redrawing them
+  -- would close a pin tooltip under the mouse).
+  local drawn = provider.drawn
+  local map = WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
+  if drawn and map and drawn.map == map then
+    local ok, pins = pcall(Pins.Collect, map)
+    if ok and pins == drawn.pins then return end
+  end
   provider:RefreshAllData()
 end
 U.On("PLAYER_REGEN_ENABLED", function()
@@ -307,6 +315,7 @@ function Pins.Register()
 
   provider = CreateFromMixins(MapCanvasDataProviderMixin)
   function provider:RemoveAllData()
+    self.drawn = nil
     self:GetMap():RemoveAllPinsByTemplate(TEMPLATE)
   end
   function provider:RefreshAllData()
@@ -322,6 +331,9 @@ function Pins.Register()
       if not drawn then return report(err) end
       Pins.status.drawn = Pins.status.drawn + 1
     end
+    -- Remembered only once every pin is on the map, so a failed draw is
+    -- tried again on the next refresh.
+    self.drawn = { map = map, pins = pins }
   end
   WorldMapFrame:AddDataProvider(provider)
   State.Subscribe(U.Debounce(0.5, Pins.Refresh))

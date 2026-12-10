@@ -261,6 +261,16 @@ function W.DB()
   return db
 end
 
+--- Applies the saved text size and theme the first time any Questwright
+--- view is built, whichever opens first (window, mini window, bar or a
+--- tooltip line). Text made before this would keep the game's fonts.
+function W.EnsureStyle()
+  if W.styled then return end
+  W.styled = true
+  W.ApplyFonts()
+  W.ApplyTheme(W.DB().theme)
+end
+
 --- One setting by name.
 function W.Setting(key)
   return W.DB().settings[key]
@@ -746,6 +756,39 @@ function W.ItemIcon(parent, size)
   return icon
 end
 
+--- A slot that stands for more rewards than a row has room for: "+3" on a
+--- dark square. Hovering it lists every reward of the quest.
+--- icons: { {id, icon, note} }.
+function W.MoreRewards(parent, size)
+  local more = W.ItemIcon(parent, size)
+  W.Solid(more.texture, { 0.05, 0.05, 0.05, 0.75 })
+  more.count:ClearAllPoints()
+  more.count:SetPoint("CENTER", 0, 0)
+  more.count:SetJustifyH("CENTER")
+  more:SetScript("OnEnter", function(self)
+    local lines = {}
+    for _, item in ipairs(self.rewards or U.EMPTY) do
+      local _, name, quality = ns.State.api.itemInfo(item.id)
+      local known = ns.data and ns.data.items and ns.data.items[item.id]
+      name = name or (known and known.n) or ("item " .. item.id)
+      local colors = U.Global("ITEM_QUALITY_COLORS")
+      local color = quality and colors and colors[quality]
+      local texture = item.icon or W.QUESTION_ICON
+      lines[#lines + 1] = { "|T" .. texture .. ":16:16|t " .. name,
+        color and color.r or 0.85, color and color.g or 0.85, color and color.b or 0.85 }
+    end
+    local note = self.rewards and self.rewards[1] and self.rewards[1].note
+    if note then lines[#lines + 1] = { note, 0.31, 0.76, 0.97 } end
+    W.Tip(self, U.Plural(#(self.rewards or U.EMPTY), "reward"), lines)
+  end)
+  more:SetScript("OnClick", function(self, mouseButton) if self.onClick then self.onClick(self, mouseButton) end end)
+  function more:SetRewards(rewards, hidden)
+    self.rewards = rewards
+    self.count:SetText("+" .. hidden)
+  end
+  return more
+end
+
 -- The game's scroll knob on a vertical slider.
 local function scrollKnob(slider)
   slider:SetOrientation("VERTICAL")
@@ -1112,6 +1155,15 @@ function Doc:Finish()
     for index = count + 1, #self[pool] do self[pool][index]:Hide() end
   end
   self.content:SetHeight(math.max(1, self.y))
+  -- Content that got shorter while scrolled down would leave blank space:
+  -- pull the scroll back into range.
+  local scroll = self.scroll
+  if scroll.UpdateScrollChildRect then scroll:UpdateScrollChildRect() end
+  local range = scroll.GetVerticalScrollRange and scroll:GetVerticalScrollRange()
+  local offset = scroll:GetVerticalScroll()
+  if type(range) == "number" and type(offset) == "number" and offset > range then
+    scroll:SetVerticalScroll(math.max(0, range))
+  end
   if self.updateBar then self.updateBar() end
 end
 
@@ -1193,7 +1245,7 @@ function W.LinkQuest(id)
   if not (quest and insert and active and active()) then return false end
   local questLog = U.Global("C_QuestLog")
   local getLink = (questLog and questLog.GetQuestLink) or U.Global("GetQuestLink")
-  local link = getLink and getLink(id)
+  local link = getLink and U.SafeCall(getLink, id)
   return insert(type(link) == "string" and link ~= "" and link or quest.n) and true or false
 end
 

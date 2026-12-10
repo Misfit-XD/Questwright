@@ -11,7 +11,10 @@ local Tooltips = {}
 ns.Tooltips = Tooltips
 
 -- The block title, in the current theme's accent color.
-local function header() return U.Color(W.T.accent, "Questwright") end
+local function header()
+  W.EnsureStyle()
+  return U.Color(W.T.accent, "Questwright")
+end
 local MAX_LINES = 4
 
 local function questLine(id, prefix)
@@ -41,7 +44,7 @@ function Tooltips.QuestLines(id, fromLog)
   if #elsewhere > 0 then lines[#lines + 1] = "  Also unlocks " .. U.Plural(#elsewhere, "quest") .. " in other questlines" end
   if not State.InLog(id) then
     local xp = Q.ExpectedXP(id)
-    if xp then lines[#lines + 1] = "  " .. U.Color(W.T.xp, Q.XPText(xp, false)) end
+    if xp then lines[#lines + 1] = "  " .. U.Color(W.T.xp, Q.XPText(xp)) end
   end
   if fromLog then lines[#lines + 1] = U.Color(W.T.accent, "  Alt-click: open in Questwright") end
   return lines
@@ -123,7 +126,7 @@ end
 
 --- NPC id from a creature GUID, or nil.
 function Tooltips.NPCFromGUID(guid)
-  if type(guid) ~= "string" then return nil end
+  if type(guid) ~= "string" or U.IsSecret(guid) then return nil end
   local kind, id = guid:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)")
   if kind == "Creature" or kind == "Vehicle" then return tonumber(id) end
   return nil
@@ -158,7 +161,7 @@ local types = Enum and Enum.TooltipDataType
 if processor and types then
   if types.Quest then
     processor(types.Quest, function(tooltip, info)
-      if info and info.id then addQuestLines(tooltip, info.id, false) end
+      if info and type(info.id) == "number" and not U.IsSecret(info.id) then addQuestLines(tooltip, info.id, false) end
     end)
   end
   if types.Unit then
@@ -177,7 +180,7 @@ if processor and types then
     processor(types.Item, function(tooltip, info)
       -- Not the comparison tooltips next to an item.
       if not W.Setting("unitTooltips") or (tooltip ~= GameTooltip and tooltip ~= U.Global("ItemRefTooltip")) then return end
-      if info and type(info.id) == "number" then addBlock(tooltip, Tooltips.ItemLines(info.id)) end
+      if info and type(info.id) == "number" and not U.IsSecret(info.id) then addBlock(tooltip, Tooltips.ItemLines(info.id)) end
     end)
   end
 elseif GameTooltip and GameTooltip.HookScript then

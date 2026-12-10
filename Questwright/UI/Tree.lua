@@ -214,7 +214,7 @@ local function nodeEnter(button)
   local progress = Q.ProgressText(id)
   if progress then lines[#lines + 1] = { "Progress: " .. progress, 1, 1, 1 } end
   local xp, exact = Q.XP(id, button.status)
-  if xp then lines[#lines + 1] = { Q.XPText(xp, exact), 0.65, 0.58, 1 } end
+  if xp then lines[#lines + 1] = { Q.XPText(xp), 0.65, 0.58, 1 } end
   if #button.node.ext > 0 then
     lines[#lines + 1] = { "Also needs quests from other questlines:", 1, 0.63, 0.25 }
     for _, other in ipairs(button.node.ext) do lines[#lines + 1] = { "  " .. data.quests[other].n, 1, 0.63, 0.25 } end
@@ -405,7 +405,7 @@ local function subline(node, groupSize)
   if progress then parts[#parts + 1] = U.Color(W.T.white, progress) end
   local xp, exact = Q.XP(node.id, node.status)
   if xp and node.status ~= "done" and node.status ~= "blocked" then
-    parts[#parts + 1] = U.Color(W.T.xp, Q.XPText(xp, exact))
+    parts[#parts + 1] = U.Color(W.T.xp, Q.XPText(xp))
   end
   if groupSize > 1 then parts[#parts + 1] = U.Color(W.T.dim, "1 of " .. groupSize) end
   if #node.ext > 0 then parts[#parts + 1] = U.Color("ffffa040", "needs " .. #node.ext .. " elsewhere") end
@@ -471,15 +471,12 @@ function Tree:Draw(chainIndex, focus, fresh)
   self.width, self.height = xy(flowExtent, crossExtent + 2 * G.offset)
   self.canvas:SetSize(math.max(1, self.width), math.max(1, self.height))
 
-  local target, firstNow, done, xpLeft, exact = nil, nil, 0, 0, true
+  local target, firstNow, done = nil, nil, 0
+  local ids, statuses = {}, {}
   for index, node in ipairs(layout.nodes) do
     local x, y = self:PaintNode(self:Node(index), node, focus)
-    if node.status == "done" then
-      done = done + 1
-    elseif node.status ~= "blocked" then
-      local xp, isExact = Q.XP(node.id, node.status)
-      if xp then xpLeft, exact = xpLeft + xp, exact and isExact end
-    end
+    if node.status == "done" then done = done + 1 end
+    ids[#ids + 1], statuses[node.id] = node.id, node.status
     if node.id == focus then target = { x = x, y = y } end
     if not firstNow and W.STATUS[node.status].now then firstNow = { x = x, y = y } end
   end
@@ -490,7 +487,8 @@ function Tree:Draw(chainIndex, focus, fresh)
   for index = self.dotCount + 1, #self.dots do self.dots[index]:Hide() end
 
   self.target = target or firstNow
-  local xpText = xpLeft > 0 and ("   " .. U.Color(W.T.xp, Q.XPText(xpLeft, exact) .. " left")) or ""
+  local xpLeft, xpTotal = Q.ChainXP(ids, function(id) return statuses[id] end)
+  local xpText = xpTotal > 0 and ("   " .. U.Color(W.T.xp, Q.ChainXPText(xpLeft, xpTotal))) or ""
   self.title:SetText(U.Color(W.T.gold, layout.name) .. U.Color(W.T.dim, "   " .. done .. "/" .. #layout.nodes .. " done") .. xpText)
   self.legend:SetText(legend())
   self.scroll:SetScale(W.DB().zoom)

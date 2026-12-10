@@ -14,6 +14,15 @@ function U.Global(name)
   return _G[name]
 end
 
+--- True for a value the client hides from addons (a "secret" value, such as
+--- a unit's GUID in an instance or in combat). Such a value still reports
+--- type "string" or "number", but indexing, comparing or matching it raises
+--- an error, so it must be checked before any use.
+function U.IsSecret(value)
+  local check = _G.issecretvalue
+  return check ~= nil and check(value) and true or false
+end
+
 --- Calls a client function that may be missing or may error; nil if either.
 function U.SafeCall(fn, ...)
   if type(fn) ~= "function" then return nil end

@@ -454,6 +454,7 @@ function Compact.SetBarText(text)
 end
 
 local function ensure()
+  W.EnsureStyle()
   if not mini then buildMini() end
   if not bar then buildBar() end
 end
@@ -501,8 +502,7 @@ end
 function Compact.ToFull()
   local c = saved()
   c.mode, c.minimized = "full", nil
-  Compact.HideAll()
-  ns.Window.Toggle("full")
+  ns.Window.Toggle("full", mini)
 end
 
 --- Shrinks frame (the full window, from = "full"; or the mini window,

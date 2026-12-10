@@ -2,7 +2,7 @@
 ## Title: Questwright
 ## Notes: Every quest and questline for your character: what to do next, where to go, why a quest is locked, and what it gives.
 ## Author: Misfit
-## Version: 1.0.2.01
+## Version: 1.0.3
 ## SavedVariables: QuestwrightDB
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: Questwright_OnAddonCompartmentClick

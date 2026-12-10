@@ -70,6 +70,13 @@ State.api = {
         local info = U.SafeCall(C_QuestLog.GetInfo, index)
         if info and not info.isHeader and not info.isHidden and info.questID and info.questID > 0 then
           local ready = C_QuestLog.IsComplete and U.SafeCall(C_QuestLog.IsComplete, info.questID)
+          -- A quest with nothing to do (deliver a letter, speak to someone)
+          -- can be turned in at once, though the game does not call it complete.
+          local failed = C_QuestLog.IsFailed and U.SafeCall(C_QuestLog.IsFailed, info.questID)
+          if not ready and not failed and C_QuestLog.GetQuestObjectives then
+            local objectives = U.SafeCall(C_QuestLog.GetQuestObjectives, info.questID)
+            ready = type(objectives) == "table" and #objectives == 0
+          end
           log[info.questID] = { ready = ready and true or false, index = index }
         end
       end
@@ -79,7 +86,12 @@ State.api = {
     local count = U.SafeCall(legacy("GetNumQuestLogEntries")) or 0
     for index = 1, count do
       local _, _, _, isHeader, _, isComplete, _, questId = U.SafeCall(getTitle, index)
-      if not isHeader and questId then log[questId] = { ready = isComplete == 1, index = index } end
+      if not isHeader and questId then
+        local ready = isComplete == 1
+        local boards = legacy("GetNumQuestLeaderBoards")
+        if not ready and isComplete ~= -1 and boards then ready = U.SafeCall(boards, index) == 0 end
+        log[questId] = { ready = ready, index = index }
+      end
     end
     return log
   end,
@@ -132,6 +144,15 @@ State.api = {
   },
   --- Standing with a faction as its reputation value (0 = start of
   --- Neutral, 3000 = Friendly), or nil when unknown.
+  --- True or false when the client can tell whether the character knows a
+  --- spell, else nil.
+  knowsSpell = function(spellId)
+    local isKnown = (C_SpellBook and C_SpellBook.IsSpellKnown) or legacy("IsPlayerSpell") or legacy("IsSpellKnown")
+    if not isKnown then return nil end
+    local known = U.SafeCall(isKnown, spellId)
+    if known == nil then return nil end
+    return known and true or false
+  end,
   reputation = function(factionId)
     if C_Reputation and C_Reputation.GetFactionDataByID then
       local info = U.SafeCall(C_Reputation.GetFactionDataByID, factionId)
@@ -299,11 +320,17 @@ local function readPlayer()
   player.key = tostring(player.class) .. "/" .. tostring(player.faction) .. "/" .. tostring(player.race)
 end
 
+-- Quests turned in this session. The completed list can lag behind a
+-- turn-in, and never lists repeatable quests, so these stay marked done.
+local turnedIn = {}
+local rereadCompleted = false
+
 local function readCompleted()
   completed = {}
   local list = State.api.completedList()
   completedAll = list ~= nil
   for _, id in ipairs(list or U.EMPTY) do completed[id] = true end
+  for id in pairs(turnedIn) do completed[id] = true end
 end
 
 -- Objective counts of every quest in the log, as one string, so that a log
@@ -325,6 +352,8 @@ end
 --- Reads everything again.
 function State.Refresh()
   readPlayer()
+  -- A full read (login, loading screen) starts from the game's own list.
+  turnedIn, rereadCompleted = {}, false
   readCompleted()
   log = State.api.questLog()
   progressSnapshot = snapshot(log)
@@ -343,7 +372,11 @@ function State.RefreshLog()
   local progress = snapshot(fresh)
   local moved = progress ~= progressSnapshot
   progressSnapshot = progress
-  if not same then
+  -- A turn-in already took its quest out of the log, so the log can look
+  -- unchanged after one; the completed list is read again all the same.
+  local turnIn = rereadCompleted
+  rereadCompleted = false
+  if not same or turnIn then
     -- Turning in or taking a quest can flag others done without an event
     -- of their own (breadcrumbs, hidden flag quests): read the list again.
     if completedAll then readCompleted() end
@@ -399,6 +432,8 @@ end
 --- Marks a quest as turned in (the event arrives before the log updates).
 function State.TurnedIn(id)
   completed[id] = true
+  turnedIn[id] = true
+  rereadCompleted = true
   log[id] = nil
   changed()
 end
@@ -424,6 +459,8 @@ U.On("PLAYER_LEVEL_UP", function(_, level)
 end)
 -- Both fire often (weapon skill-ups, every reputation gain). Only a value
 -- that was asked for and really changed counts as a change.
+-- Some quests are only for characters who have not learned a spell yet.
+U.On("LEARNED_SPELL_IN_TAB", function() changed() end)
 U.On("SKILL_LINES_CHANGED", function()
   if skills == nil then return end
   local fresh = State.api.skills() or false

@@ -45,6 +45,61 @@ EXTRA_CATEGORIES = {16941: "Crafting"}
 # Instance kinds. Every other dungeon entry is a five-player dungeon.
 RAIDS = {1977, 2159, 2677, 2717, 3428, 3429, 3456}
 BATTLEGROUNDS = {2597, 3277, 3358}
+
+# Level ranges of the Forever instances, as the game recommends them. Quest
+# levels inside an instance say little about the instance itself, so these
+# are listed by hand. A dungeon with wings spans the range of all its wings.
+INSTANCE_LEVELS = {
+    2437: (13, 18),   # Ragefire Chasm
+    16919: (13, 20),  # The Hall of Thanes
+    16611: (15, 22),  # Ruins of Lordaeron
+    718: (15, 24),    # Wailing Caverns
+    1581: (17, 26),   # The Deadmines
+    209: (20, 30),    # Shadowfang Keep
+    719: (24, 32),    # Blackfathom Deeps
+    717: (24, 32),    # The Stockade
+    16732: (26, 33),  # Excavation Site: Wetlands
+    16544: (28, 35),  # City of Dalaran
+    721: (29, 38),    # Gnomeregan
+    491: (29, 38),    # Razorfen Kraul
+    796: (30, 46),    # Scarlet Monastery (Graveyard 30-38 to Cathedral 38-46)
+    722: (37, 46),    # Razorfen Downs
+    1337: (41, 51),   # Uldaman
+    1176: (44, 54),   # Zul'Farrak
+    2100: (46, 55),   # Maraudon
+    1477: (50, 60),   # The Temple of Atal'Hakkar
+    1584: (52, 60),   # Blackrock Depths
+    2557: (54, 60),   # Dire Maul (East 54-60, West and North 56-60)
+    1583: (55, 60),   # Blackrock Spire (Lower 55-60, Upper 59-60)
+    2057: (58, 60),   # Scholomance
+    2017: (58, 60),   # Stratholme
+    1977: (60, 60), 2159: (60, 60), 2677: (60, 60), 2717: (60, 60),  # raids
+    3428: (60, 60), 3429: (60, 60), 3456: (60, 60),
+    3277: (10, 60),   # Warsong Gulch
+    3358: (20, 60),   # Arathi Basin
+    2597: (51, 60),   # Alterac Valley
+}
+
+# Level ranges of the zones. Quest levels make a poor guide here too (riding,
+# donation and attunement quests sit at 40 and 60 in low zones), so the
+# original zones use their known ranges and the Forever zones the ranges
+# Blizzard announced. Capital cities get no range. Zones not listed fall
+# back to the levels of their quests.
+ZONE_LEVELS = {
+    12: (1, 10), 1: (1, 10), 14: (1, 10), 215: (1, 10), 141: (1, 10), 85: (1, 10),
+    16593: (1, 12),                        # Zephras Isle
+    40: (10, 20), 38: (10, 20), 148: (10, 20), 130: (10, 20), 17: (10, 25),
+    44: (15, 25), 406: (15, 27), 331: (18, 30), 10: (18, 30), 11: (20, 30), 267: (20, 30),
+    400: (25, 35), 36: (30, 40), 45: (30, 40), 405: (30, 40), 33: (30, 45),
+    15: (35, 45), 3: (35, 45), 8: (35, 45),
+    16591: (35, 45),                       # Riverglades
+    357: (40, 50), 47: (40, 50), 440: (40, 50), 51: (43, 50),
+    16: (45, 55), 4: (45, 55), 490: (48, 55), 361: (48, 55),
+    46: (50, 58), 28: (51, 58), 139: (53, 60), 618: (53, 60),
+    493: (55, 60), 1377: (55, 60),
+    616: (55, 60),                         # Mount Hyjal
+    1519: None, 1537: None, 1657: None, 1637: None, 1638: None, 1497: None,  # capitals
+}
 # Dungeon entries that are not Forever instances: Deeprun Tram, and Season of
 # Discovery areas whose stray spawn data would otherwise pull in quests.
 NOT_INSTANCES = {2257, 15475, 15531, 15828, 16074, 16236}
@@ -593,15 +648,17 @@ def load_questie_lists(questie_root, report):
 # --------------------------------------------------------------------------
 
 def load_quest_xp(support):
-    """quest id -> base experience. Forever traces override the Classic table."""
+    """quest id -> (experience level, base experience). Forever traces override
+    the Classic table. The experience level is the level the game scales the
+    reward by; it can differ from the quest level shown in the log."""
     xp = {}
     folder = support / "QuestXP"
     text = (folder / "xpDB-classic.lua").read_text(encoding="utf-8")
-    for m in re.finditer(r"^\s*\[(\d+)\]\s*=\s*\{\s*\d+\s*,\s*(\d+)\s*\}", text, re.M):
-        xp[int(m.group(1))] = int(m.group(2))
+    for m in re.finditer(r"^\s*\[(\d+)\]\s*=\s*\{\s*(-?\d+)\s*,\s*(\d+)\s*\}", text, re.M):
+        xp[int(m.group(1))] = (int(m.group(2)), int(m.group(3)))
     text = (folder / "xpDB-traces.lua").read_text(encoding="utf-8")
-    for m in re.finditer(r"QuestXP\.db\[(\d+)\]\s*=\s*\{\s*\d+\s*,\s*(\d+)\s*\}", text):
-        xp[int(m.group(1))] = int(m.group(2))
+    for m in re.finditer(r"QuestXP\.db\[(\d+)\]\s*=\s*\{\s*(-?\d+)\s*,\s*(\d+)\s*\}", text):
+        xp[int(m.group(1))] = (int(m.group(2)), int(m.group(3)))
     return xp
 
 
@@ -638,6 +695,12 @@ def load_zones(support):
             zones[int(m.group(1))] = {"name": name, "map": int(m.group(2))}
     dungeons = {}
     text = (support / "Zones" / "dungeons.lua").read_text(encoding="utf-8")
+    # The base table holds Forever's entrances. Everything after it sits in
+    # "if Expansions.Current >= Wotlk/Cata" blocks that never apply to
+    # Forever, so it is cut off.
+    cut = re.search(r"^if\s+Expansions\.", text, re.M)
+    if cut:
+        text = text[:cut.start()]
     for m in re.finditer(r"^\s*\[(\d+)\]\s*=\s*(\{.*\}),", text, re.M):
         try:
             row = LuaParser(strip_comments(m.group(2))).value()
@@ -650,10 +713,6 @@ def load_zones(support):
         dungeons[int(m.group(1))] = entry
         for other in ids(row.get(2)):
             alias[other] = int(m.group(1))
-    # Entrances moved in Forever are listed after the table.
-    for m in re.finditer(r"^\s*dungeons\[(\d+)\]\[4\]\s*=\s*\{\{\s*(\d+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)", text, re.M):
-        if int(m.group(1)) in dungeons:
-            dungeons[int(m.group(1))].update(zone=int(m.group(2)), x=float(m.group(3)), y=float(m.group(4)))
     # Battleground entrances differ per faction: (isHorde and {z, x, y}) or {z, x, y}.
     point = r"\{\s*(\d+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\}"
     pattern = re.compile(r"^\s*(?:\[(\d+)\]\s*=\s*\{.*?|dungeons\[(\d+)\]\[4\]\s*=\s*\{)\(isHorde and "
@@ -663,6 +722,11 @@ def load_zones(support):
         if area in dungeons:
             dungeons[area].update(hzone=int(m.group(3)), hx=float(m.group(4)), hy=float(m.group(5)),
                                   zone=int(m.group(6)), x=float(m.group(7)), y=float(m.group(8)))
+    # The source gives Alterac Valley's entrances the wrong way round: the
+    # Horde battlemasters stand at 62-65, 55-59 in Alterac Mountains and the
+    # Alliance ones near 37, 77.
+    if 2597 in dungeons:
+        dungeons[2597].update(zone=36, x=39.5, y=80.2, hzone=36, hx=63.6, hy=58.8)
     for area in NOT_INSTANCES:
         dungeons.pop(area, None)
     alias.update(AREA_ALIASES)
@@ -910,8 +974,31 @@ def main():
         return found
 
     # Prerequisite graph. pre[q] = quests that come before q.
-    # A negative preQuestGroup id -X means X must be done (Questie skips its
-    # exclusiveTo substitute); the runtime's "all" list means exactly that.
+    # A negative preQuestGroup id -X means X itself must be done; any other
+    # entry also counts as met when one of its exclusiveTo quests is done.
+    # The output keeps the ids positive in "all" and lists the strict ones in
+    # "sx".
+    def strict_pre(row):
+        return [-p for p in ids(row.get(qk["preQuestGroup"])) if p < 0]
+
+    def next_quest(q, row):
+        """The quest's nextQuestInChain, or None when it cannot be right: the
+        other faction's quest, or one whose own prerequisites leave q out."""
+        nxt = row.get(qk["nextQuestInChain"])
+        if nxt not in quests or nxt == q:
+            return None
+        target = quests[nxt]
+        # A breadcrumb leads to its target, which never lists it in return.
+        if row.get(qk["breadcrumbForQuestId"]) == nxt:
+            return nxt
+        mine, theirs = faction(row), faction(target)
+        if mine and theirs and mine != theirs:
+            return None
+        listed = [abs(p) for p in ids(target.get(qk["preQuestGroup"]))] + ids(target.get(qk["preQuestSingle"]))
+        if listed and q not in listed:
+            return None
+        return nxt
+
     def group_pre(row):
         return list(dict.fromkeys(abs(p) for p in ids(row.get(qk["preQuestGroup"]))))
 
@@ -924,8 +1011,8 @@ def main():
             parent = row.get(qk["parentQuest"])
             if parent in quests:
                 pre[q].add(parent)
-            nxt = row.get(qk["nextQuestInChain"])
-            if nxt in quests and nxt != q:
+            nxt = next_quest(q, row)
+            if nxt:
                 pre[nxt].add(q)
     post = defaultdict(set)
     for q, before in pre.items():
@@ -959,7 +1046,14 @@ def main():
             kind, name = "category", EXTRA_CATEGORIES[area]
         else:
             continue
-        lo, hi = level_range(area)
+        if area in dungeons:
+            if area not in INSTANCE_LEVELS:
+                raise SystemExit(f"instance {area} ({name}) has no entry in INSTANCE_LEVELS")
+            lo, hi = INSTANCE_LEVELS[area]
+        elif area in ZONE_LEVELS:
+            lo, hi = ZONE_LEVELS[area] or (None, None)
+        else:
+            lo, hi = level_range(area)
         GOALS.append({"name": name, "kind": kind, "zone": area, "lo": lo, "hi": hi})
     kind_order = {"dungeon": 0, "raid": 1, "battleground": 2, "zone": 3, "category": 4}
     GOALS.sort(key=lambda g: (kind_order[g["kind"]], g["lo"] if g["kind"] != "category" and g["lo"] else 999, g["name"]))
@@ -1102,6 +1196,9 @@ def main():
         """The zone or dungeon an area is shown under, or None when unnamed."""
         if not (zone in zones and zones[zone]["map"]) or zone in alias:
             zone = canonical(zone)
+        # Area 0 is QuestieDB's "Existing fail-safe": a placeholder, not a place.
+        if not zone or (zone in zones and not zones[zone]["map"] and zone not in dungeons):
+            return None
         return zone if zone in dungeons or zone in zones else None
 
     def spawn_list(row, spawn_index, zone_index, limit):
@@ -1289,9 +1386,11 @@ def main():
         """The output table for one version (shared, Alliance or Horde) of a quest."""
         zone = number(row, qk["zoneOrSort"])
         zone = canonical(zone) if zone and zone > 0 and zone not in EXTRA_CATEGORIES else None
-        follow = row.get(qk["nextQuestInChain"])
-        if follow not in quests or follow == q or q in ids(quests[follow].get(qk["preQuestGroup"])) \
-                or q in ids(quests[follow].get(qk["preQuestSingle"])):
+        follow = next_quest(q, row)
+        # A next quest that already lists this one as a prerequisite needs no
+        # link of its own.
+        if follow and (q in [abs(p) for p in ids(quests[follow].get(qk["preQuestGroup"]))]
+                       or q in ids(quests[follow].get(qk["preQuestSingle"]))):
             follow = None
         if zone:
             used_zones.add(zone)
@@ -1311,6 +1410,7 @@ def main():
             "ra": race_mask(row),
             "nx": follow,
             "all": [p for p in group_pre(row) if p in quests],
+            "sx": [p for p in strict_pre(row) if p in quests],
             "any": [p for p in ids(row.get(qk["preQuestSingle"])) if p in quests],
             "par": parent if parent in quests else None,
             "ex": [x for x in ids(row.get(qk["exclusiveTo"])) if x in quests],
@@ -1323,7 +1423,9 @@ def main():
             "ob": objectives(row),
             "tr": trigger(row),
             "o": objective_text(row),
-            "xp": quest_xp.get(q),
+            "xp": quest_xp[q][1] if quest_xp.get(q, (0, 0))[0] > 0 and quest_xp[q][1] > 0 else None,
+            "xl": quest_xp[q][0] if q in quest_xp and quest_xp[q][0] > 0
+                  and quest_xp[q][0] != number(row, qk["questLevel"]) else None,
             "rw": [use_item(i) for i in sorted(set(reward_items.get(q, [])))],
             "rp": reputation(row),
             "gi": use_item(given) if isinstance(given, int) and given else None,
@@ -1331,6 +1433,14 @@ def main():
             "mr": pair(row, "requiredMinRep"),
             "xr": pair(row, "requiredMaxRep"),
             "ml": number(row, qk["requiredMaxLevel"]) or None,
+            # requiredSpell: the character must know it, or must not when negative.
+            "rs": number(row, qk["requiredSpell"]) or None,
+            # Closed for good once this quest is done.
+            "uc": number(row, qk["availableUntilCompleted"]) or None,
+            # Offered only once this quest is taken or done.
+            "sw": number(row, qk["availableStartingWith"]) or None,
+            # Not offered while this quest is in the log.
+            "dq": number(row, qk["disabledByQuest"]) or None,
             "bc": crumb if crumb in quests else None,
             "qf": flags or None,
             "ev": events.get(q),
